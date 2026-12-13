@@ -9,8 +9,9 @@
     "build": "ng build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "playwright test",
+    "test:watch": "bash scripts/test-watch.sh",
     "test:android": "npm run android && cd android && ./gradlew :app:connectedDebugAndroidTest",
-    "ios": "npm run build && cap sync ios",
+    "ios": "node scripts/watch-catalog.mjs && npm run build && cap sync ios",
     "android": "npm run build && cap sync android",
     "android:apk": "npm run android && cd android && ./gradlew :app:assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../dist/Forza-Android.apk",
     "preview": "python3 -m http.server 4182 --bind 127.0.0.1 --directory dist/forza/browser",
@@ -22,7 +23,7 @@
     "macos": "tauri build --bundles app --target universal-apple-darwin && ditto src-tauri/target/universal-apple-darwin/release/bundle/macos/Forza.app dist/Forza.app",
     "test:desktop": "cargo test --release --locked --manifest-path src-tauri/Cargo.toml",
     "ios:device": "npm run ios && bash scripts/ios-device.sh",
-    "apple": "npm run macos && cap sync ios && bash scripts/ios-device.sh"
+    "apple": "npm run macos && node scripts/watch-catalog.mjs && cap sync ios && bash scripts/ios-device.sh"
   },
   "dependencies": {
     "@angular/common": "^22.3.3",

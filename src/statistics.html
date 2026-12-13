@@ -40,6 +40,10 @@
           {{ ui.setCount(r.sets) }}
         } @else if (chart.key === 'averagePain') {
           {{ area() ? ui[area()!] : ui.allAreas }} · {{ ui.entryCount(r.pain.length) }}
+        } @else if (chart.key === 'activeEnergy') {
+          {{ ui.energyHint }}
+        } @else if (chart.key === 'averagePulse') {
+          {{ ui.pulseHint }}
         } @else if (chart.total === '—') {
           {{ ui.noData }}
         }

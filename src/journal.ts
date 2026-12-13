@@ -131,8 +131,10 @@ export class Journal {
       if (pendingKey) localStorage.removeItem(pendingKey);
       this.tabs.postMessage(true);
       this.storageFailure.set(null);
+      return true;
     } catch {
       this.writeError();
+      return false;
     }
   }
   private combine(incoming: Backup) {
@@ -150,6 +152,13 @@ export class Journal {
     else patch.routines.push(item);
     if (this.combine(patch)) this.changed(patch);
   }
+  async receiveWatch(session: Session) {
+    const patch: Backup = { version: 1, sessions: [session], routines: [], pain: [], foods: [], weights: [] };
+    const wasActive = this.sessions().find((s) => !s.end)?.id === session.id;
+    if (!this.combine(patch)) return this.persist(this.data());
+    if (wasActive && (session.end !== null || session.deleted)) this.setUntil(0);
+    return this.changed(patch);
+  }
   private changed(patch: Backup) {
     const key = 'forza-pending-' + uuid();
     try {
@@ -157,9 +166,10 @@ export class Journal {
     } catch {
       /* A large import can exceed localStorage. Still write to IndexedDB. */
     }
-    void this.persist(this.data(), key);
+    const write = this.persist(this.data(), key);
     window.clearTimeout(this.pending);
     this.pending = window.setTimeout(() => this.sync(), 750);
+    return write;
   }
   async connect() {
     try {

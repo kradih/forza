@@ -102,7 +102,7 @@ const template = {
   nameKey: z.enum(['freeWorkout', 'push', 'pull', 'legDay']).optional(),
   exercises: order,
 };
-const sessionSchema = z
+export const sessionSchema = z
   .object({
     ...template,
     start: time,
@@ -207,7 +207,14 @@ export function merge(a: Backup, b: Backup): Backup {
     const ids = new Set(header.exercises);
     for (const set of sets) if (!set.deleted) ids.add(set.exercise);
     const last = sets.at(-1)?.at ?? header.start;
-    return { ...header, exercises: [...ids], end: header.end === null ? null : Math.max(header.end, last) };
+    // A disconnected device may log another set after the other device has finished.
+    const end = left.end ?? right.end;
+    return {
+      ...header,
+      deleted: left.deleted || right.deleted,
+      exercises: [...ids],
+      end: end === null ? null : Math.max(left.end ?? 0, right.end ?? 0, last),
+    };
   });
   // IndexedDB can still contain older version 1 snapshots during an update.
   return {

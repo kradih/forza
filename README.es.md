@@ -6,6 +6,8 @@
 
 Forza es un diario de entrenamiento de fuerza, nutrición y peso corporal en inglés y español. Al abrirlo por primera vez está en inglés. En **Settings → Language** selecciona **Español**. La aplicación recuerda el idioma en ese dispositivo.
 
+Con la [app para Apple Watch](#apple-watch-y-salud) puedes registrar series desde la muñeca, consultar las pulsaciones y las calorías activas y guardar los entrenamientos de fuerza en Salud.
+
 La PWA de Angular 22 y las aplicaciones para Linux, macOS, Android, iOS y iPadOS comparten la interfaz y el formato de datos. El diario se guarda en el dispositivo. La sincronización por carpeta es opcional.
 
 ## Primera sesión
@@ -16,6 +18,29 @@ La PWA de Angular 22 y las aplicaciones para Linux, macOS, Android, iOS y iPadOS
 4. Pulsa **Finalizar** y **Finalizar y guardar**. En **Historial** puedes abrir el detalle de cada sesión y repetir sus ejercicios sin duplicar las series. En **Récords**, toca una marca para ver la sesión original.
 
 En **Ajustes → Descanso entre series** puedes cambiar el descanso de 90 segundos, desactivarlo o elegir **Personalizado** y guardar minutos y segundos. El cambio se aplica a partir de la próxima serie. El contador conserva la hora de fin aunque cambies de pantalla. El aviso al terminar depende de que la app esté activa y el dispositivo admita vibración.
+
+## Apple Watch y Salud
+
+Instala Forza en el iPhone y en el Apple Watch enlazado con watchOS 10 o posterior. Puedes empezar en cualquiera de los dos dispositivos y registrar series en ambos.
+
+| Inicio | Registro de series | Métricas en directo |
+| :---: | :---: | :---: |
+| ![Inicio de un entrenamiento de fuerza en Forza](docs/watch/start-es.png) | ![Curl de bíceps martillo, 12 kg por mancuerna y 10 repeticiones para la tercera serie](docs/watch/sets-es.png) | ![Tiempo, pulsaciones, calorías activas y volumen del entrenamiento](docs/watch/metrics-es.png) |
+
+*Capturas del simulador de Apple Watch con datos de ejemplo.*
+
+1. Al empezar desde el iPhone, Forza intenta iniciar la misma sesión en el reloj. También puedes pulsar **Empezar** directamente en el reloj. Acepta los permisos de Salud para guardar entrenamientos y leer el pulso y la energía activa en el reloj.
+2. Pulsa **Elegir ejercicio** y elige un grupo muscular y un ejercicio. Toca el peso o las repeticiones para ajustarlos con la corona o los botones. Indica los kg de una mancuerna y, cuando corresponda, las repeticiones por lado. Si usas tu peso corporal, introduce solo el lastre.
+3. Pulsa **+ Serie 1** para registrarla. El reloj mantiene los valores para la siguiente serie. Toca el lápiz y elige una serie para corregirla. **Nuevo ejercicio** abre el catálogo y la lista de ejercicios de la sesión. Desliza hacia la izquierda para consultar **tiempo, pulsaciones, calorías activas y volumen**. Una raya indica que falta una lectura.
+4. Vuelve a la primera pantalla y desplázate hasta **Finalizar**. Elige **Guardar** o **Descartar**. Puedes acabar también desde el iPhone. Si el reloj se hizo cargo de la sesión, él la guarda en Salud como [entrenamiento de fuerza tradicional](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype/traditionalstrengthtraining). En caso contrario, lo hace el iPhone con tu permiso.
+
+Si el reloj tarda en conectarse al empezar, Forza lo vuelve a intentar. Si no responde, abre Forza en el reloj y pulsa **Conectar Apple Watch** en la sesión abierta del iPhone. Si saliste de la sesión, pulsa **Continuar** para volver a ella. Conservas la hora de inicio y las series.
+
+**Si ves las calorías y una raya en el pulso**, comprueba que Forza pueda leer **Frecuencia cardiaca**. En el reloj, abre **Ajustes → Salud → Aplicaciones → Forza**. También puedes revisar los [permisos de Salud](https://support.apple.com/es-es/104997) en el iPhone, en **Salud → Resumen → perfil → Apps → Forza**. Vuelve a la sesión en curso y espera a la siguiente lectura.
+
+Si pierdes la conexión, continúa en el dispositivo donde empezaste. Las series se combinan por identificador al recuperar el enlace. Si empiezas sesiones independientes en ambos dispositivos sin conexión, se registran por separado. El historial y **Progreso** incluyen las métricas disponibles. Las lecturas del reloj se guardan localmente y quedan fuera de la sincronización por carpeta y las copias JSON. Importar o editar el historial no crea entrenamientos en Salud. Si borras una sesión ya guardada en Salud, bórrala también allí.
+
+**Calorías activas.** Sin datos del reloj, Forza muestra una estimación con el símbolo ≈ si has anotado un peso corporal en **Nutrición** para ese día o antes. Usa la duración de la sesión, incluidos los descansos, y el último peso disponible. Aplica [3,5 MET para fuerza general y 6 para esfuerzo intenso](https://pacompendium.com/conditioning-exercise/). Forza considera intenso un esfuerzo de 8 a 10 sobre 10. Resta 1 MET de reposo antes de [convertir a kcal](https://pacompendium.com/unite-conversions/). Es una aproximación. Si guardas desde el iPhone sin reloj, Forza puede añadir estas calorías al entrenamiento con permiso para escribir energía activa.
 
 ## Nutrición y peso corporal
 
@@ -45,7 +70,8 @@ Los binarios incluyen el resultado de compilar Angular, las imágenes y las fuen
 | Linux | Tauri 2 y WebKitGTK | `dist/forza-linux` y paquete opcional para Arch |
 | macOS 14 o posterior | Tauri 2 y WKWebView | `dist/Forza.app` universal para Apple Silicon e Intel |
 | Android 8 o posterior | Capacitor 9 y Android System WebView | APK de depuración en `dist/Forza-Android.apk` |
-| iOS y iPadOS 16 o posterior | Capacitor 9 y WKWebView | Un único destino de Xcode para ambos dispositivos |
+| iOS y iPadOS 16 o posterior | Capacitor 9 y WKWebView | Destino App de Xcode para ambos dispositivos |
+| watchOS 10 o posterior | SwiftUI, HealthKit y Watch Connectivity | Destino ForzaWatch integrado en App |
 
 **Si ya usabas la PWA**, vincula la misma carpeta en ella y en la aplicación nativa o utiliza **Nube → Exportar** y luego **Importar**. Cada aplicación, navegador y origen web usa su propio almacenamiento local.
 
@@ -102,7 +128,7 @@ npm run apple
 ```
 
 - **Solo macOS.** Ejecuta `npm run macos` y abre `dist/Forza.app` o cópiala a Aplicaciones. La configuración usa firma local ad hoc para uso personal. La distribución pública requeriría su propio proceso de firma y notarización.
-- **Instalación personal en iPhone y iPad.** Ejecuta `npm run ios` y `npx cap open ios`. Selecciona el destino **App** en Xcode, elige tu equipo en **Signing & Capabilities** y ajusta el identificador de aplicación si tu cuenta lo requiere. Selecciona el dispositivo y pulsa **Run**. Repite con el otro dispositivo. El proyecto incluye el selector nativo de Archivos. Consulta la [guía de Capacitor para iOS](https://capacitorjs.com/docs/ios).
+- **Instalación personal en iPhone y iPad.** Ejecuta `npm run ios` y `npx cap open ios`. En Xcode, instala la plataforma watchOS y selecciona el mismo equipo de firma para **App** y **ForzaWatch** en **Signing & Capabilities**. Los dos requieren HealthKit. Para personalizar el identificador, cambia **FORZA_BUNDLE_ID** en los ajustes del proyecto. El del reloj añade automáticamente el sufijo `.watchkitapp`. Elige el esquema **App**. Selecciona el dispositivo y pulsa **Run**. Repite con el otro dispositivo. El proyecto incluye el selector nativo de Archivos. Consulta la [guía de Capacitor para iOS](https://capacitorjs.com/docs/ios).
 - **Compilación por terminal.** Tanto `npm run apple` como `npm run ios:device` generan `dist/Forza-iOS-sin-firmar.app` si no indicas un equipo. Ese archivo no se puede instalar hasta firmarlo. Con el certificado y perfil de desarrollo ya configurados en el Mac puedes usar `FORZA_TEAM=TU_EQUIPO FORZA_BUNDLE_ID=tu.identificador npm run ios:device` para crear `dist/Forza-iOS.app`.
 
 ### Desarrollo y PWA
@@ -138,6 +164,10 @@ Los 48 ejercicios se definen en [src/catalog.ts](src/catalog.ts). El buscador ac
 Las imágenes de [public/images](public/images) son ilustraciones generadas con la herramienta integrada `image_gen`. Sirven para reconocer los movimientos y pueden contener imprecisiones de postura o agarre. Los [prompts originales](docs/imagenes.md) incluyen las ocho láminas de ejercicios y las dos imágenes de portada y rutinas.
 
 ## Verificación
+
+Con Swift instalado, `npm run test:watch` analiza la sintaxis de los dos destinos y ejecuta las pruebas del modelo compartido, el volumen y la entrega de series. `npm run ios` regenera el catálogo y sincroniza Capacitor. La compilación nativa requiere Xcode.
+
+Para comprobar la integración en dispositivos enlazados, inicia una rutina en el iPhone y registra una serie en cada dispositivo. Verifica que coinciden el volumen y el tiempo, que se actualizan las lecturas y que al finalizar desde el reloj aparece una sola sesión en Salud. Repite empezando en el reloj y terminando en el iPhone. Comprueba también el reencuentro tras perder la conexión, el descarte de una sesión y un entrenamiento sin reloj. Si deniegas los permisos, comprueba que puedes seguir guardando series en Forza.
 
 Con un emulador Android de pruebas en modo avión, ejecuta `npm run test:android`. Si hay varios dispositivos, indica el emulador con `ANDROID_SERIAL=emulator-5554 npm run test:android` y sustituye el identificador por el que muestre `adb devices`. Gradle instala y desinstala la app de prueba. Se comprueba el arranque sin permiso de Internet, la lectura del catálogo, el acceso al complemento de carpetas y el botón Atrás.
 

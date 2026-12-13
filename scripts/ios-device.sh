@@ -18,7 +18,7 @@ else
   destination="dist/Forza-iOS-sin-firmar.app"
 fi
 if [[ -n "${FORZA_BUNDLE_ID:-}" ]]; then
-  options+=("PRODUCT_BUNDLE_IDENTIFIER=$FORZA_BUNDLE_ID")
+  options+=("FORZA_BUNDLE_ID=$FORZA_BUNDLE_ID")
 fi
 
 xcodebuild -project ios/App/App.xcodeproj -scheme App \

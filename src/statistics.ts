@@ -6,8 +6,16 @@ import { PainList } from './feedback';
 import { bodyAreas, type PainEntry } from './model';
 import { periods, progress, type Period } from './progress';
 import { Journal } from './journal';
+import { Health } from './health';
 
-const metrics = ['sessions', 'volume', 'averageEffort', 'averagePain'] as const;
+const metrics = [
+  'sessions',
+  'volume',
+  'averageEffort',
+  'averagePain',
+  'activeEnergy',
+  'averagePulse',
+] as const;
 
 @Component({
   selector: 'workout-statistics',
@@ -17,6 +25,7 @@ const metrics = ['sessions', 'volume', 'averageEffort', 'averagePain'] as const;
 })
 export class Statistics {
   private readonly db = inject(Journal);
+  private readonly health = inject(Health);
   readonly i18n = inject(I18n);
   readonly today = input.required<string>();
   readonly editPain = output<PainEntry>();
@@ -36,6 +45,7 @@ export class Statistics {
       this.period(),
       new Date(this.today() + 'T12:00:00').getTime(),
       this.page(),
+      (s) => this.health.metrics(s, s.end!),
     );
   });
 
@@ -48,22 +58,31 @@ export class Statistics {
       month ? { month: 'short' } : { day: 'numeric', month: 'numeric' },
     );
     const date = this.i18n.date;
-    return metrics.map((key) => {
-      const rating = key === 'averageEffort' || key === 'averagePain';
-      const max = rating ? 10 : Math.max(1, ...report.buckets.map((b) => b[key] ?? 0));
-      const format = (value: number | null) =>
-        value === null ? '—' : this.i18n.num(value) + (rating ? '/10' : key === 'volume' ? ' kg' : '');
-      const bars = report.buckets.map((b) => {
-        const label = this.period() === 'days7' ? date(b.from) : date(b.from) + ' – ' + date(b.until - 1);
-        return {
-          tick: tick.format(b.from),
-          label,
-          value: format(b[key]),
-          height: b[key] === null ? null : (100 * b[key]!) / max,
-        };
+    return metrics
+      .filter((key) => !['activeEnergy', 'averagePulse'].includes(key) || report[key] !== null)
+      .map((key) => {
+        const rating = key === 'averageEffort' || key === 'averagePain';
+        const max = rating ? 10 : Math.max(1, ...report.buckets.map((b) => b[key] ?? 0));
+        const unit = {
+          sessions: '',
+          volume: ' kg',
+          averageEffort: '/10',
+          averagePain: '/10',
+          activeEnergy: ' kcal',
+          averagePulse: ' ' + this.i18n.text().bpm,
+        }[key];
+        const format = (value: number | null) => (value === null ? '—' : this.i18n.num(value) + unit);
+        const bars = report.buckets.map((b) => {
+          const label = this.period() === 'days7' ? date(b.from) : date(b.from) + ' – ' + date(b.until - 1);
+          return {
+            tick: tick.format(b.from),
+            label,
+            value: format(b[key]),
+            height: b[key] === null ? null : (100 * b[key]!) / max,
+          };
+        });
+        return { key, total: format(report[key]), bars };
       });
-      return { key, total: format(report[key]), bars };
-    });
   });
   changePeriod(period: Period, page: number) {
     this.selected.set(null);

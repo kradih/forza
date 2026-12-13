@@ -7,18 +7,31 @@ function average(values: number[]) {
   return values.length ? Math.round((values.reduce((sum, n) => sum + n, 0) * 10) / values.length) / 10 : null;
 }
 
-function summary(sessions: Session[], entries: PainEntry[]) {
+type Measurements = (session: Session) => { kcal?: number; average?: number };
+
+function summary(sessions: Session[], entries: PainEntry[], measurements?: Measurements) {
+  const values = measurements ? sessions.map(measurements) : [];
+  const energy = values.flatMap((v) => v.kcal ?? []);
   const sets = sessions.flatMap((s) => setsOf(s));
   return {
     sessions: sessions.length,
     sets: sets.length,
     volume: total(sets),
+    activeEnergy: energy.length ? energy.reduce((a, b) => a + b, 0) : null,
+    averagePulse: average(values.flatMap((v) => v.average ?? [])),
     averageEffort: average(sessions.flatMap((s) => (s.effort == null ? [] : [s.effort]))),
     averagePain: average(entries.map((p) => p.score)),
   };
 }
 
-export function progress(sessions: Session[], entries: PainEntry[], period: Period, now: number, page = 0) {
+export function progress(
+  sessions: Session[],
+  entries: PainEntry[],
+  period: Period,
+  now: number,
+  page = 0,
+  measurements?: Measurements,
+) {
   const count = { days7: 7, weeks8: 8, months6: 6 }[period];
   // Local calendar boundaries keep midnight correct when the clocks change.
   function boundary(offset: number) {
@@ -43,8 +56,9 @@ export function progress(sessions: Session[], entries: PainEntry[], period: Peri
       ...summary(
         workouts.filter((s) => s.start >= from && s.start < until),
         pain.filter((p) => p.at >= from && p.at < until),
+        measurements,
       ),
     };
   });
-  return { ...summary(workouts, pain), buckets, pain, start, end };
+  return { ...summary(workouts, pain, measurements), buckets, pain, start, end };
 }

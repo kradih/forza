@@ -11,6 +11,10 @@
 	</array>
 	<key>CFBundleDisplayName</key>
         <string>Forza</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Show heart rate and active calories from your watch. Muestra las pulsaciones y las calorías activas del reloj.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Save strength workouts and active calories to Health. Guarda entrenamientos de fuerza y calorías activas en Salud.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan food barcodes on this device. Lee códigos de barras de alimentos en el dispositivo.</string>
 	<key>CFBundleExecutable</key>

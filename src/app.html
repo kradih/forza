@@ -51,6 +51,9 @@
   @if (db.error()) {
     <p class="danger" role="alert">{{ db.error() }}</p>
   }
+  @if (health.error()) {
+    <p class="danger" role="alert">{{ ui.healthError }}</p>
+  }
   @if (!db.ready()) {
     <p>{{ ui.opening }}</p>
   } @else if (s) {
@@ -79,6 +82,49 @@
       <span><ui-icon name="clock" />{{ timer(((s.end || now()) - s.start) / 1000) }}</span>
       <span><ui-icon name="layers" />{{ ui.setCount(sets(s).length) }}</span>
       <span><ui-icon name="weight" />{{ num(total(sets(s))) }} kg</span>
+    </div>
+    @let vitals = health.metrics(s, now());
+    <div class="vitals">
+      @if (vitals.kcal !== undefined) {
+        <span [title]="ui.activeEnergy"
+          ><ui-icon name="flame" [size]="17" />{{ vitals.estimated ? '≈ ' : ''
+          }}{{ num(vitals.kcal) }} kcal</span
+        >
+      } @else if (vitals.state !== 'watch') {
+        <small>{{ ui.missingWeight }}</small>
+      }
+      @if (!s.end && vitals.state === 'watch') {
+        <span><ui-icon name="pain" [size]="17" />{{ vitals.pulse ?? '—' }} {{ ui.bpm }}</span>
+        <small>Apple Watch</small>
+      } @else if (!s.end && health.watchStatus() !== 'unpaired') {
+        <div class="watch-link" role="status">
+          @switch (health.watchStatus()) {
+            @case ('connecting') { <small>{{ ui.watchConnecting }}</small> }
+            @case ('missing') { <small>{{ ui.watchMissing }}</small> }
+            @case ('permission') { <small>{{ ui.watchPermission }}</small> }
+            @case ('offline') { <small>{{ ui.watchOffline }}</small> }
+          }
+          @if (health.watchStatus() !== 'connecting') {
+            <button class="secondary sm" (click)="health.submit(s, true)">{{ ui.connectWatch }}</button>
+          }
+        </div>
+      } @else if (s.end) {
+        @if (vitals.average) {
+          <span
+            ><ui-icon name="pain" [size]="17" />{{ ui.averagePulse }} {{ vitals.average }} {{ ui.bpm }}</span
+          >
+        }
+        @if (vitals.peak) {
+          <span>{{ ui.peakPulse }} {{ vitals.peak }} {{ ui.bpm }}</span>
+        }
+        @if (vitals.state === 'saved') {
+          <small>{{ ui.healthSaved }}</small>
+        } @else if (vitals.state === 'waiting') {
+          <small>{{ ui.healthPending }}</small>
+        } @else if (vitals.state === 'failed') {
+          <small class="danger">{{ ui.healthFailed }}</small>
+        }
+      }
     </div>
     @if (!s.end && remaining()) {
       <div class="rest" role="timer">
@@ -324,6 +370,7 @@
         </div>
         <div class="history">
           @for (item of db.sessions(); track item.id) {
+            @let reading = health.metrics(item, now());
             <button (click)="open(item)">
               <span class="history-icon"><ui-icon name="calendar" [size]="24" /></span>
               <span
@@ -338,6 +385,16 @@
                     item.effort ? ' · ' + ui.effort + ' ' + item.effort + '/10' : ''
                   }}</small
                 >
+                @if (reading.kcal !== undefined || reading.average) {
+                  <small>
+                    @if (reading.kcal !== undefined) {
+                      {{ reading.estimated ? '≈ ' : '' }}{{ num(reading.kcal) }} kcal
+                    }
+                    @if (reading.average) {
+                      {{ reading.kcal !== undefined ? ' · ' : '' }}{{ reading.average }} {{ ui.bpm }}
+                    }
+                  </small>
+                }
               </span>
               <span class="duration">{{ timer(((item.end || now()) - item.start) / 1000) }}</span><ui-icon
                 name="right"
@@ -491,6 +548,11 @@
           <b>{{ ui.defaultRest }} · {{ db.rest() ? timer(db.rest()) : ui.disabled }}</b>
         </p>
         <p>{{ ui.restHint }}</p>
+        <h3><ui-icon name="flame" />{{ ui.activeEnergy }}</h3>
+        <p>{{ ui.calorieHint }}</p>
+        @if (health.available) {
+          <p>{{ ui.healthHint }}</p>
+        }
         <button class="option" (click)="show('sync')">
           <ui-icon name="cloud" />{{ ui.syncBackups }}<ui-icon name="right" />
         </button>
@@ -786,6 +848,17 @@
             {{ displayName(s) }} · {{ timer(((s.end || now()) - s.start) / 1000) }} ·
             {{ ui.setCount(sets(s).length) }} · {{ num(total(sets(s))) }} kg
           </p>
+        }
+        @if (s) {
+          @let metrics = health.metrics(s, now());
+          @if (metrics.kcal !== undefined) {
+            <p>{{ ui.activeEnergy }} · {{ metrics.estimated ? '≈ ' : '' }}{{ num(metrics.kcal) }} kcal</p>
+          }
+          @if (metrics.state === 'failed') {
+            <p class="danger" role="alert">{{ ui.healthFailed }}</p>
+          } @else if (metrics.state === 'saved' || metrics.state === 'waiting') {
+            <p>{{ metrics.state === 'saved' ? ui.healthSaved : ui.healthPending }}</p>
+          }
         }
         <button class="primary wide" (click)="go('entrenar')">{{ ui.backHome }}</button>
         <button class="secondary wide" (click)="close()">{{ ui.viewWorkout }}</button>

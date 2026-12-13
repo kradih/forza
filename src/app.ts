@@ -5,6 +5,7 @@ import { Statistics } from './statistics';
 import { Nutrition } from './nutrition';
 import { I18n } from './i18n';
 import { Journal } from './journal';
+import { Health } from './health';
 import { catalog, exercises, equipment, matches, type Exercise } from './catalog';
 import {
   uuid,
@@ -53,6 +54,7 @@ type Modal =
 export class App {
   readonly i18n = inject(I18n);
   readonly db = inject(Journal);
+  readonly health = inject(Health);
   readonly ex = exercises;
   readonly equipment = equipment;
   readonly clock = this.i18n.clock;
@@ -304,12 +306,15 @@ export class App {
     );
     session.nameKey = template ? nameKey(template) : 'freeWorkout';
     this.db.save(session);
+    this.health.submit(session, true);
     this.db.setUntil(0);
     this.open(session);
     navigator.storage?.persist?.().catch(() => {});
   }
   private patch(s: Session, changes: Partial<Session>) {
-    this.db.save({ ...s, ...changes, updated: Math.max(s.updated + 1, Date.now()) });
+    const next = { ...s, ...changes, updated: Math.max(s.updated + 1, Date.now()) };
+    this.db.save(next);
+    if (s.end === null) this.health.submit(next);
   }
   rename(s: Session) {
     this.title = this.displayName(s);

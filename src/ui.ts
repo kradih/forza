@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import {
   LucideDynamicIcon,
   LucideHeartPulse,
+  LucideFlame,
   LucideUtensils,
   LucideScanBarcode,
   LucideScale,
@@ -61,6 +62,7 @@ const icons = {
   scan: LucideScanBarcode,
   scale: LucideScale,
   pain: LucideHeartPulse,
+  flame: LucideFlame,
   chart: LucideChartColumn,
   dumbbell: LucideDumbbell,
   history: LucideHistory,

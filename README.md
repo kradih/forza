@@ -6,6 +6,8 @@
 
 Forza is an offline strength training journal for Linux, macOS, Android, iPhone, iPad and the web. Log dumbbell and bodyweight exercises, build routines, track personal records and see how your workouts feel over time.
 
+With the [Apple Watch companion app](#apple-watch-and-health), you can log sets on your wrist, follow your heart rate and active calories, and save strength workouts to Apple Health.
+
 Forza opens in English. Choose **Settings → Language → Español** to switch to Spanish. Search for any of the 48 exercises in either language.
 
 ## Install on Omarchy
@@ -29,6 +31,29 @@ Press **Super + Space** and search for **Forza**. The installer copies the execu
 
 Rest defaults to 90 seconds. Under **Settings → Rest between sets**, choose a preset, **Off**, or **Custom**. Enter minutes and seconds and press **Save time**. Changes apply from the next set. You can also add 15 seconds or skip a running rest.
 
+## Apple Watch and Health
+
+Install Forza on your iPhone and paired Apple Watch running watchOS 10 or later. You can start on either device and log sets on both.
+
+| Start a workout | Log a set | Live metrics |
+| :---: | :---: | :---: |
+| ![Forza strength workout start screen](docs/watch/start-en.png) | ![Hammer curl, 12 kg per dumbbell and 10 reps for set 3](docs/watch/sets-en.png) | ![Workout time, heart rate, active calories and volume](docs/watch/metrics-en.png) |
+
+*Apple Watch simulator screenshots with sample data.*
+
+1. Start a workout on your iPhone to launch Forza on the watch, or tap **Start** on your watch. Allow Forza to save workouts and read heart rate and active energy.
+2. Choose an exercise by muscle group. Tap the weight or reps and adjust with the Digital Crown or buttons. Enter the weight of one dumbbell.
+3. Tap **+ Set 1** to log the set. Tap the pencil to correct a previous set or **New exercise** to switch exercises.
+4. Swipe left to see time, heart rate, active calories and volume. Return to the first page, scroll to **Finish** and save or discard.
+
+If the watch takes a moment to connect, Forza retries automatically. If it still doesn’t respond, open Forza on your watch and tap **Connect Apple Watch** in your active iPhone workout. Tap **Resume** on the home screen to get back to it. Your start time and sets stay intact.
+
+**If calories appear with a dash for heart rate**, check that Forza can read **Heart Rate**. On the watch, open **Settings → Health → Apps → Forza**. You can also check [Health permissions](https://support.apple.com/en-us/104997) on your iPhone under **Health → Summary → profile → Apps → Forza**. Return to your active workout and wait for the next reading.
+
+The watch saves the shared session to Health as [traditional strength training](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype/traditionalstrengthtraining). The iPhone handles phone-only sessions. Sets merge by ID once the link returns. Starting separately on both devices while offline creates separate sessions. Watch readings stay out of JSON exports and folder sync. Deleting a past workout from Forza leaves the Health entry in place.
+
+Without watch energy data, ≈ marks an estimate from duration and the latest body weight on or before the workout date. Forza uses [3.5 MET for general strength work or 6 MET for vigorous effort](https://pacompendium.com/conditioning-exercise/), treating effort ratings of 8–10 as vigorous. It subtracts 1 resting MET before [converting to active calories](https://pacompendium.com/unite-conversions/). Stats includes active calories and the mean of session heart rate averages when available.
+
 ## Nutrition and body weight
 
 Choose a day in **Nutrition** to see calories, protein, carbs and fat.
@@ -45,7 +70,7 @@ Use **Pain** in the top bar at any time, including between workouts. You can als
 
 ![Forza statistics with sample data](docs/stats.png)
 
-Open **Stats** to compare 7 days, 8 weeks or 6 months. Use the arrows to move through past periods. Select a bar to see values for the same interval across all four charts.
+Open **Stats** to compare 7 days, 8 weeks or 6 months. Use the arrows to move through past periods. Select a bar to see values for the same interval across the charts.
 
 - Session and volume totals include completed workouts. Effort averages include only rated workouts.
 - The pain chart averages the recorded scores, including zero. Filter by body area to narrow the chart and the list. Tap an entry to edit or delete it.
@@ -83,14 +108,17 @@ npm run install:omarchy
 | macOS 14+ | `npm run macos` | Universal `dist/Forza.app` |
 | Android 8+ | `npm run android:apk` | Capacitor 9 debug APK at `dist/Forza-Android.apk` |
 | iOS and iPadOS 16+ | `npm run ios` | Synced Capacitor project for Xcode |
+| watchOS 10+ | `npm run ios` | Regenerated catalogue and embedded ForzaWatch target |
 
 For Android, use JDK 21 and Android SDK Platform 37 with Build Tools. Set `ANDROID_HOME`, add `platform-tools` to your path and run `adb install -r dist/Forza-Android.apk` with an emulator running or a USB debugging device connected. To use Android Studio, run `npm run android` followed by `npx cap open android`. Repeat the sync after web or catalogue changes.
 
 The Android app runs in airplane mode from first launch. It requests camera access when you select **Scan** and accepts typed codes if access is denied. Use Android’s folder picker to choose a local subfolder in **Documents** for offline backups. The app requests neither Internet nor broad storage permissions. Export your journal before uninstalling or switching phones.
 
-On a Mac with Xcode, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` before building the universal macOS app. For iOS, run `npx cap open ios` after syncing, select your signing team and run the App target on your device. See the [Spanish guide](README.es.md) for additional build and signing options.
+On a Mac with Xcode, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` before building the universal macOS app. For iOS, run `npx cap open ios` after syncing, install the watchOS platform and select the same signing team with HealthKit for App and ForzaWatch. Set the project’s `FORZA_BUNDLE_ID` and run App on your device. See the [Spanish guide](README.es.md) for additional build and signing options.
 
 ## Tests
+
+With Swift installed, run `npm run test:watch` to parse both Apple targets and exercise the shared workout model, volume calculations and delivery logic. Use Xcode and a paired iPhone and Apple Watch for the native build, live readings and Health saves.
 
 Run `npm run test:android` with a dedicated Android emulator in airplane mode. Gradle installs and removes the app during the test. Use `ANDROID_SERIAL=emulator-5554 npm run test:android` to target a specific emulator from `adb devices`. This checks offline startup, the bundled food catalogue, the folder plugin and the Android Back button.
 

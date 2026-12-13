@@ -12,5 +12,6 @@ public struct CapacitorView: UIViewControllerRepresentable {
 final class ForzaController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(WorkoutFolder())
+        bridge?.registerPluginInstance(ForzaHealth())
     }
 }

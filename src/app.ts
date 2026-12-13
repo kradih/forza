@@ -2,6 +2,7 @@ import { Component, computed, ElementRef, HostListener, inject, signal, viewChil
 import { FormsModule } from '@angular/forms';
 import { RatingScale, PainList } from './feedback';
 import { Statistics } from './statistics';
+import { Nutrition } from './nutrition';
 import { I18n } from './i18n';
 import { Journal } from './journal';
 import { catalog, exercises, equipment, matches, type Exercise } from './catalog';
@@ -46,7 +47,7 @@ type Modal =
 
 @Component({
   selector: 'forza-app',
-  imports: [FormsModule, ExerciseList, Icon, SetForm, RatingScale, PainList, Statistics],
+  imports: [FormsModule, ExerciseList, Icon, SetForm, RatingScale, PainList, Statistics, Nutrition],
   templateUrl: './app.html',
 })
 export class App {
@@ -65,6 +66,7 @@ export class App {
     { id: 'entrenar', icon: 'dumbbell', label: 'train' },
     { id: 'historial', icon: 'history', label: 'history' },
     { id: 'ejercicios', icon: 'grid', label: 'exercises' },
+    { id: 'nutricion', icon: 'food', label: 'nutrition' },
     { id: 'stats', icon: 'chart', label: 'stats' },
     { id: 'records', icon: 'trophy', label: 'records' },
   ] as const;

@@ -12,6 +12,9 @@ import { FormsModule } from '@angular/forms';
 import {
   LucideDynamicIcon,
   LucideHeartPulse,
+  LucideUtensils,
+  LucideScanBarcode,
+  LucideScale,
   LucideChartColumn,
   LucideDumbbell,
   LucideHistory,
@@ -54,6 +57,9 @@ import { I18n } from './i18n';
 import { type Series } from './model';
 
 const icons = {
+  food: LucideUtensils,
+  scan: LucideScanBarcode,
+  scale: LucideScale,
   pain: LucideHeartPulse,
   chart: LucideChartColumn,
   dumbbell: LucideDumbbell,

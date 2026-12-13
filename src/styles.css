@@ -1665,10 +1665,10 @@ dialog::backdrop {
 }
 @media (min-width: 721px) {
   nav {
-    gap: clamp(8px, calc(8vw - 56px), 30px);
+    gap: clamp(8px, calc(5vw - 37px), 24px);
   }
 }
-@media (min-width: 721px) and (max-width: 940px) {
+@media (min-width: 721px) and (max-width: 1150px) {
   nav button {
     font-size: 13px;
     gap: 5px;
@@ -1677,7 +1677,7 @@ dialog::backdrop {
     display: none;
   }
 }
-@media (min-width: 721px) and (max-width: 805px) {
+@media (min-width: 721px) and (max-width: 890px) {
   nav button ui-icon {
     display: none;
   }
@@ -1702,7 +1702,8 @@ dialog::backdrop {
     gap: 2px;
   }
   nav button {
-    font-size: 10px;
+    font-size: clamp(9px, 2.7vw, 10px);
+    padding: 0;
   }
   .body-fields select {
     padding: 0 6px;

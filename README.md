@@ -29,6 +29,16 @@ Press **Super + Space** and search for **Forza**. The installer copies the execu
 
 Rest defaults to 90 seconds. Under **Settings → Rest between sets**, choose a preset, **Off**, or **Custom**. Enter minutes and seconds and press **Save time**. Changes apply from the next set. You can also add 15 seconds or skip a running rest.
 
+## Nutrition and body weight
+
+Choose a day in **Nutrition** to see calories, protein, carbs and fat.
+
+- Select **Scan** and hold the barcode horizontally or enter the digits. **Add food** also accepts a name, brand or barcode and shows recent foods. Check the values per 100 g or 100 ml against the package. Select a serving or enter the actual amount, then choose **Add to diary**. If a code is missing, enter the label manually. Future scans reuse the latest matching entry still in your diary.
+- Choose **Estimate** to enter a dish, its values per serving and the number of servings. Leave unknown values blank. An asterisk indicates a partial total. Tap any meal to change or delete it.
+- Log one body weight per day in kg. You can mark an entry as estimated. The chart compares up to 30 recent measurements. The history icon opens the full list for editing and deletion.
+
+The scanner and [Spanish food catalogue](docs/foods.md) work offline. Camera frames stay on the device and are never saved. Native apps ship with the data. The PWA needs one initial load over HTTPS or localhost to cache it. The catalogue is a snapshot of [Open Food Facts](https://world.openfoodfacts.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Community data can be incomplete or out of date.
+
 ## Pain and progress
 
 Use **Pain** in the top bar at any time, including between workouts. You can also add entries when finishing a workout. Select the body area, an optional side and a pain level from 0 to 10. Add notes or flag a possible injury. Each entry is saved separately and stays in the journal if you discard its workout.
@@ -50,7 +60,7 @@ Forza stores your journal on your device. Each browser, website origin and nativ
 - **Sync → Export** creates a JSON backup. **Import** validates and merges it with your journal. Export a copy before clearing app data or uninstalling.
 - To sync devices, choose the same private cloud folder on each one. The native apps and supported desktop browsers can sync folders. Other browsers support manual backups. Wait for your cloud provider to transfer files before switching devices.
 - Each device writes its own `forza-<UUID>.json` file. Forza merges distinct sets and pain entries by ID. The latest edit wins if you change the same record on two devices. Deletion markers keep older copies from restoring deleted entries.
-- **Keep backups private.** They contain readable workout data, notes, pain and possible injury entries, and deletion markers. Unlinking a folder leaves the files and your local journal intact.
+- **Keep backups private.** They contain readable workout data, notes, pain and possible injury entries, meals, body weight and deletion markers. Unlinking a folder leaves the files and your local journal intact.
 
 ## Build from source
 

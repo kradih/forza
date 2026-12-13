@@ -10,6 +10,8 @@ import {
   empty,
   merge,
   type Backup,
+  type FoodEntry,
+  type WeightEntry,
   type PainEntry,
   type Session,
   type Routine,
@@ -139,10 +141,12 @@ export class Journal {
     this.data.set(combined);
     return true;
   }
-  save(item: Session | Routine | PainEntry) {
-    const patch: Backup = { version: 1, sessions: [], routines: [], pain: [] };
+  save(item: Session | Routine | PainEntry | FoodEntry | WeightEntry) {
+    const patch: Backup = { version: 1, sessions: [], routines: [], pain: [], foods: [], weights: [] };
     if ('sets' in item) patch.sessions.push(item);
     else if ('score' in item) patch.pain.push(item);
+    else if ('kcal' in item) patch.foods.push(item);
+    else if ('kg' in item) patch.weights.push(item);
     else patch.routines.push(item);
     if (this.combine(patch)) this.changed(patch);
   }

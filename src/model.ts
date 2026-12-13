@@ -53,6 +53,49 @@ const painSchema = z.object({
   notes,
 });
 export type PainEntry = z.infer<typeof painSchema>;
+export const nutrients = ['kcal', 'protein', 'carbs', 'fat'] as const;
+export type Nutrient = (typeof nutrients)[number];
+export function validBarcode(value: string) {
+  if (!/^(?:\d{8}|\d{12,13})$/.test(value) || /^0+$/.test(value)) return false;
+  const sum = Array.from(value)
+    .reverse()
+    .reduce((n, d, i) => n + Number(d) * (i % 2 ? 3 : 1), 0);
+  return sum % 10 === 0;
+}
+
+// Keep the label with each entry so catalogue changes never alter a past day.
+const macro = z.number().min(0).max(10000).nullable();
+export const foodSchema = z
+  .object({
+    ...meta,
+    date: z.iso.date(),
+    name: z.string().trim().min(1).max(160),
+    barcode: z.string().refine((value) => !value || validBarcode(value)),
+    unit: z.enum(['g', 'ml', 'portion']),
+    amount: z.number().positive().max(100000),
+    serving: z.number().positive().max(5000).nullable(),
+    estimated: z.boolean(),
+    kcal: z.number().min(0).max(100000).nullable(),
+    protein: macro,
+    carbs: macro,
+    fat: macro,
+  })
+  .refine((food) => nutrients.some((key) => food[key] !== null))
+  .refine(
+    (food) =>
+      food.unit === 'portion' ||
+      ((food.kcal ?? 0) <= 1000 && [food.protein, food.carbs, food.fat].every((v) => (v ?? 0) <= 100)),
+  );
+export type FoodEntry = z.infer<typeof foodSchema>;
+
+// One measurement per local calendar day, including after a folder merge.
+export const weightSchema = z.object({
+  ...meta,
+  id: z.iso.date(),
+  kg: z.number().positive().max(1000),
+  estimated: z.boolean(),
+});
+export type WeightEntry = z.infer<typeof weightSchema>;
 const template = {
   ...meta,
   name: z.string().trim().min(1).max(80),
@@ -79,6 +122,8 @@ export const backupSchema = z.object({
   sessions: z.array(sessionSchema),
   routines: z.array(routineSchema),
   pain: z.array(painSchema).default([]),
+  foods: z.array(foodSchema).default([]),
+  weights: z.array(weightSchema).default([]),
 });
 export type Backup = z.infer<typeof backupSchema>;
 export type Session = z.infer<typeof sessionSchema>;
@@ -99,6 +144,8 @@ export function empty(): Backup {
     version: 1,
     sessions: [],
     pain: [],
+    foods: [],
+    weights: [],
     routines: [
       {
         id: 'push',
@@ -162,12 +209,14 @@ export function merge(a: Backup, b: Backup): Backup {
     const last = sets.at(-1)?.at ?? header.start;
     return { ...header, exercises: [...ids], end: header.end === null ? null : Math.max(header.end, last) };
   });
-  // IndexedDB can still contain a pre-feedback version 1 backup during an update.
+  // IndexedDB can still contain older version 1 snapshots during an update.
   return {
     version: 1,
     sessions,
     routines: union(a.routines, b.routines),
     pain: union(a.pain ?? [], b.pain ?? []),
+    foods: union(a.foods ?? [], b.foods ?? []),
+    weights: union(a.weights ?? [], b.weights ?? []),
   };
 }
 

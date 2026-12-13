@@ -1,0 +1,366 @@
+@let ui = i18n.text();
+<div class="page-title">
+  <h1>{{ ui.nutrition }}</h1>
+  <button class="link weight-shortcut" (click)="weightCard.scrollIntoView({ block: 'center' })">
+    <ui-icon name="scale" [size]="17" />{{ ui.bodyWeight }}
+  </button>
+  <div class="calendar">
+    @if (date() !== today()) {
+      <button class="link" (click)="selected.set('')">{{ ui.today }}</button>
+    }
+    <button class="icon" [attr.aria-label]="ui.previousDay" (click)="move(-1)">
+      <ui-icon name="left" />
+    </button>
+    <input
+      type="date"
+      [value]="date()"
+      [max]="today()"
+      [attr.aria-label]="ui.diaryDate"
+      (change)="select($any($event.target).value)"
+    />
+    <button class="icon" [disabled]="date() === today()" [attr.aria-label]="ui.nextDay" (click)="move(1)">
+      <ui-icon name="right" />
+    </button>
+  </div>
+</div>
+<div class="layout">
+  <div>
+    <section class="summary-card">
+      <div class="between">
+        <span class="eyebrow"><ui-icon name="calendar" [size]="17" />{{ displayDate(date()) }}</span>
+        @if (estimated()) {
+          <small class="tag">{{ ui.estimatedTotals }}</small>
+        }
+      </div>
+      <div class="nutrients" aria-live="polite">
+        @for (total of totals(); track total.key) {
+          <div [class]="total.key">
+            <small>{{ ui[total.key] }}</small>
+            <strong>{{ format(total.value, total.key) }}{{ total.partial ? '*' : '' }}</strong>
+          </div>
+        }
+      </div>
+      @if (partial()) {
+        <small>{{ ui.partialTotals }}</small>
+      }
+    </section>
+    <div class="food-actions">
+      <button class="primary" (click)="picker(true)"><ui-icon name="scan" />{{ ui.scan }}</button>
+      <button class="secondary" (click)="picker()"><ui-icon name="plus" />{{ ui.addFood }}</button>
+      <button class="secondary" (click)="estimate()">
+        <ui-icon name="edit" [size]="17" />{{ ui.addEstimate }}
+      </button>
+    </div>
+    <div class="between log-title">
+      <h2>{{ ui.foodLog }}</h2>
+      <small>{{ ui.entryCount(entries().length) }}</small>
+    </div>
+    @for (item of entries(); track item.id) {
+      <button class="row food-entry" (click)="openFood(item, true)">
+        <span>
+          <b>{{ item.name }}</b>
+          <small
+            >{{ num(item.amount) }}
+            {{ item.unit === 'portion' ? (item.amount === 1 ? ui.portion : ui.portions) : item.unit }}
+            @if (item.estimated) {
+              <span class="tag">{{ ui.estimatedEntry }}</span>
+            }
+          </small>
+          <small
+            >{{ ui.protein }} {{ value(item, 'protein') }} · {{ ui.carbs }} {{ value(item, 'carbs') }} ·
+            {{ ui.fat }} {{ value(item, 'fat') }}</small
+          >
+        </span>
+        <strong>{{ value(item, 'kcal') }}</strong><ui-icon name="edit" [size]="16" />
+      </button>
+    } @empty {
+      <p class="placeholder">{{ ui.noFoods }}</p>
+    }
+    <small class="source"
+      >{{ ui.catalogSource }}
+      <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
+      ·
+      <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer"
+        >ODbL 1.0</a
+      ></small
+    >
+  </div>
+  <section #weightCard class="body">
+    <div class="between">
+      <h2><ui-icon name="scale" />{{ ui.bodyWeight }}</h2>
+      @if (weights().length) {
+        <button
+          class="icon"
+          [title]="ui.weightHistory"
+          [attr.aria-label]="ui.weightHistory"
+          (click)="show('history')"
+        >
+          <ui-icon name="history" />
+        </button>
+      }
+    </div>
+    @if (measurement() ?? weights()[0]; as w) {
+      <small>{{ w.id !== date() ? ui.lastWeight + ' · ' : '' }}{{ displayDate(w.id) }}</small>
+      <div class="measurement">
+        <strong>{{ num(w.kg) }} kg</strong>
+        @if (w.estimated) {
+          <small class="tag">{{ ui.estimatedEntry }}</small>
+        }
+      </div>
+    } @else {
+      <p>{{ ui.weightHint }}</p>
+    }
+    @if (trend(); as t) {
+      <div class="between chart-title">
+        <small>{{ ui.weightHistory }}</small>
+        <b>{{ t.delta > 0 ? '+' : '' }}{{ num(t.delta) }} kg</b>
+      </div>
+      <svg class="trend" viewBox="0 0 300 74" role="img" [attr.aria-label]="ui.weightHistory">
+        <polyline
+          [attr.points]="t.line"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linejoin="round"
+        />
+        @for (point of t.plot; track point.item.id) {
+          <circle
+            [attr.cx]="point.x"
+            [attr.cy]="point.y"
+            r="3"
+            stroke="currentColor"
+            stroke-width="1.5"
+            [attr.fill]="point.item.estimated ? 'var(--surface)' : 'currentColor'"
+          >
+            <title>
+              {{ displayDate(point.item.id) }} · {{ num(point.item.kg) }} kg{{
+                point.item.estimated ? ' · ' + ui.estimatedEntry : ''
+              }}
+            </title>
+          </circle>
+        }
+      </svg>
+      <div class="between">
+        <small>{{ displayDate(t.first.id) }}</small
+        ><small>{{ displayDate(t.last.id) }}</small>
+      </div>
+    }
+    <button class="secondary wide" (click)="openWeight()">
+      <ui-icon [name]="measurement() ? 'edit' : 'plus'" [size]="18" />{{
+        measurement() ? ui.editWeight : ui.logWeight
+      }}
+    </button>
+  </section>
+</div>
+
+<dialog
+  #panel
+  aria-labelledby="nutrition-heading"
+  (cancel)="close()"
+  (click)="$event.target === panel ? close() : null"
+>
+  <div class="panel">
+    <button class="icon close" [attr.aria-label]="ui.close" (click)="close()"><ui-icon name="x" /></button>
+    @switch (screen()) {
+      @case ('scan') {
+        <h2 id="nutrition-heading">{{ ui.scanBarcode }}</h2>
+        <food-scanner (found)="search($event)" />
+      }
+      @case ('picker') {
+        <h2 id="nutrition-heading">{{ ui.addFood }}</h2>
+        <form class="lookup" (ngSubmit)="search(query)">
+          <input
+            type="search"
+            class="text"
+            name="query"
+            [placeholder]="ui.foodSearch"
+            [attr.aria-label]="ui.foodSearch"
+            [(ngModel)]="query"
+            (ngModelChange)="results.set(null); error.set(null)"
+            [disabled]="loading()"
+          />
+          <button
+            type="submit"
+            class="primary"
+            [attr.aria-label]="ui.lookup"
+            [disabled]="loading() || !query.trim()"
+          >
+            <ui-icon name="search" />
+          </button>
+        </form>
+        @if (loading()) {
+          <p role="status">{{ ui.searchingFood }}</p>
+        } @else {
+          @if (error(); as key) {
+            <p class="danger" role="alert">{{ ui[key] }}</p>
+          }
+          <button class="link wide" (click)="openFood()">
+            <ui-icon name="plus" [size]="18" />{{ ui.manualFood }}
+          </button>
+          @let list = results() ?? recent().slice(0, 8);
+          @if (list.length) {
+            <h3>{{ results() ? ui.foodResults : ui.recentFoods }}</h3>
+            @for (item of list; track $index) {
+              <button class="row" (click)="openFood(item)">
+                <span
+                  ><b>{{ item.name }}</b>
+                  <small
+                    >{{ format(item.kcal, 'kcal') }} /
+                    {{ item.unit === 'portion' ? ui.portion : '100 ' + item.unit }}
+                    {{ item.barcode ? ' · ' + item.barcode : '' }}</small
+                  > </span
+                ><ui-icon name="plus" [size]="17" />
+              </button>
+            }
+          } @else if (results() && !error()) {
+            <p>{{ ui.noFoodResults }}</p>
+          }
+        }
+      }
+      @case ('food') {
+        @let quick = food.unit === 'portion';
+        <h2 id="nutrition-heading">{{ editing ? ui.editFood : quick ? ui.estimateTitle : ui.addFood }}</h2>
+        <small>{{ displayDate(entryDate) }}{{ food.barcode ? ' · ' + food.barcode : '' }}</small>
+        @if (missing) {
+          <p role="status">{{ ui.noBarcode }}</p>
+        } @else if (food.barcode) {
+          <p>{{ ui.checkLabel }}</p>
+        } @else if (quick) {
+          <p>{{ ui.estimateHint }}</p>
+        }
+        <form (ngSubmit)="saveFood()" novalidate>
+          <label
+            >{{ ui.foodName }}
+            <input
+              class="text"
+              name="name"
+              maxlength="160"
+              [(ngModel)]="food.name"
+              [placeholder]="quick ? ui.optional : ''"
+            />
+          </label>
+          <div class="amount">
+            <label
+              >{{ quick ? ui.portions : ui.amount }}
+              <input
+                class="text"
+                name="amount"
+                inputmode="decimal"
+                [(ngModel)]="amount"
+                (focus)="$any($event.target).select()"
+              />
+            </label>
+            @if (!quick) {
+              <label
+                >{{ ui.unit }}
+                <select name="unit" [(ngModel)]="food.unit">
+                  <option value="g">g</option>
+                  <option value="ml">ml</option>
+                </select>
+              </label>
+            }
+          </div>
+          @if (food.serving; as size) {
+            <div class="chips">
+              @for (n of [1, 2]; track n) {
+                <button
+                  type="button"
+                  [class.selected]="portion.amount === size * n"
+                  (click)="amount = i18n.inputValue(size * n)"
+                >
+                  {{ n }} {{ n === 1 ? ui.portion : ui.portions }} · {{ num(size * n) }} {{ food.unit }}
+                </button>
+              }
+            </div>
+          }
+          <h3>{{ quick ? ui.perPortion : ui.per100 + ' ' + food.unit }}</h3>
+          <div class="values">
+            @for (key of nutrients; track key) {
+              <label
+                >{{ ui[key] }} ({{ key === 'kcal' ? 'kcal' : 'g' }})
+                <input
+                  class="text"
+                  [name]="key"
+                  inputmode="decimal"
+                  placeholder="—"
+                  [(ngModel)]="values[key]"
+                />
+              </label>
+            }
+          </div>
+          <label class="injury-check"
+            ><input type="checkbox" name="estimated" [(ngModel)]="isEstimate" />{{ ui.estimatedEntry }}</label
+          >
+          @let current = portion;
+          <div class="preview">
+            @for (key of nutrients; track key) {
+              <div>
+                <small>{{ ui[key] }}</small
+                ><b>{{ value(current, key) }}</b>
+              </div>
+            }
+          </div>
+          @if (error()) {
+            <p role="alert" class="danger">{{ ui.foodInvalid }}</p>
+          }
+          <button type="submit" class="primary wide">
+            <ui-icon name="check" />{{ editing ? ui.saveChanges : ui.saveFood }}
+          </button>
+          @if (editing) {
+            <button class="link wide danger" type="button" (click)="show('delete')">
+              {{ ui.deleteFood }}
+            </button>
+          }
+        </form>
+      }
+      @case ('history') {
+        <h2 id="nutrition-heading">{{ ui.weightHistory }}</h2>
+        @for (w of weights(); track w.id) {
+          <button class="row" (click)="openWeight(w)">
+            <span
+              >{{ displayDate(w.id) }}
+              @if (w.estimated) {
+                <small>{{ ui.estimatedEntry }}</small>
+              }
+            </span>
+            <strong>{{ num(w.kg) }} kg</strong><ui-icon name="edit" [size]="16" />
+          </button>
+        }
+      }
+      @case ('weight') {
+        <h2 id="nutrition-heading">{{ editing ? ui.editWeight : ui.logWeight }}</h2>
+        <small>{{ displayDate(entryDate) }}</small>
+        <form (ngSubmit)="saveWeight()" novalidate>
+          <label>{{ ui.kgBody }}<input class="text" inputmode="decimal" name="kg" [(ngModel)]="kg" /></label>
+          <label class="injury-check"
+            ><input type="checkbox" name="estimated" [(ngModel)]="isEstimate" />{{ ui.estimatedEntry }}</label
+          >
+          @if (error()) {
+            <p role="alert" class="danger">{{ ui.weightInvalid }}</p>
+          }
+          <button type="submit" class="primary wide"><ui-icon name="check" />{{ ui.saveWeight }}</button>
+          @if (editing) {
+            <button class="link wide danger" type="button" (click)="show('delete')">
+              {{ ui.deleteWeight }}
+            </button>
+          }
+        </form>
+      }
+      @case ('delete') {
+        @if (editing) {
+          @let isFood = 'kcal' in editing;
+          <h2 id="nutrition-heading">{{ isFood ? ui.deleteFoodPrompt : ui.deleteWeightPrompt }}</h2>
+          <p>
+            {{ displayDate(entryDate) }} · {{ 'name' in editing ? editing.name : num(editing.kg) + ' kg' }}
+          </p>
+          <div class="actions">
+            <button class="secondary" (click)="show(isFood ? 'food' : 'weight')">{{ ui.cancel }}</button>
+            <button class="destructive" (click)="remove()">
+              {{ isFood ? ui.deleteFood : ui.deleteWeight }}
+            </button>
+          </div>
+        }
+      }
+    }
+  </div>
+</dialog>

@@ -4,7 +4,7 @@
 
 ![Pantalla de inicio de Forza con datos de ejemplo](docs/forza.png)
 
-Forza es un diario de entrenamiento de fuerza en inglés y español. Al abrirlo por primera vez está en inglés. En **Settings → Language** selecciona **Español**. La aplicación recuerda el idioma en ese dispositivo.
+Forza es un diario de entrenamiento de fuerza, nutrición y peso corporal en inglés y español. Al abrirlo por primera vez está en inglés. En **Settings → Language** selecciona **Español**. La aplicación recuerda el idioma en ese dispositivo.
 
 La PWA de Angular 22 y las aplicaciones nativas para Linux, macOS, iOS y iPadOS comparten la interfaz y el formato de datos. Los entrenamientos se guardan en el dispositivo. La sincronización por carpeta es opcional.
 
@@ -16,6 +16,17 @@ La PWA de Angular 22 y las aplicaciones nativas para Linux, macOS, iOS y iPadOS 
 4. Pulsa **Finalizar** y **Finalizar y guardar**. En **Historial** puedes abrir el detalle de cada sesión y repetir sus ejercicios sin duplicar las series. En **Récords**, toca una marca para ver la sesión original.
 
 En **Ajustes → Descanso entre series** puedes cambiar el descanso de 90 segundos, desactivarlo o elegir **Personalizado** y guardar minutos y segundos. El cambio se aplica a partir de la próxima serie. El contador conserva la hora de fin aunque cambies de pantalla. El aviso al terminar depende de que la app esté activa y el dispositivo admita vibración.
+
+## Nutrición y peso corporal
+
+En **Nutrición**, elige una fecha con las flechas o el calendario. Los totales de calorías, proteínas, hidratos y grasas corresponden a ese día.
+
+- Pulsa **Escanear**, permite el uso de la cámara y centra el código en horizontal. También puedes teclear los dígitos. En **Añadir alimento** puedes buscar por nombre, marca o código y repetir platos recientes.
+- Revisa los valores por 100 g o 100 ml con el envase. Elige una ración si existe o indica la cantidad consumida y pulsa **Añadir al diario**. Si falta el producto, completa la ficha a mano. Mientras conserves el registro, el siguiente escaneo recuperará los datos de tu diario.
+- Usa **Estimar** para anotar un plato sin etiqueta. Introduce los valores por ración que conozcas y cuántas raciones tomaste. Puedes usar decimales. Los campos vacíos aparecen como desconocidos y el asterisco avisa de totales parciales. Toca una comida para editarla o eliminarla.
+- En **Peso corporal** puedes guardar una medición en kg por día y marcarla como estimada. La gráfica muestra las últimas 30 mediciones y la diferencia entre sus extremos. El icono de historial permite revisar, editar o eliminar cualquier medición.
+
+El lector y el [catálogo local de España](docs/foods.md) funcionan sin Internet. Las imágenes de cámara se procesan en el dispositivo y no se guardan. La PWA necesita una primera carga en HTTPS o localhost para instalarse y almacenar los recursos. Las aplicaciones nativas ya los incluyen. Los datos del catálogo proceden de [Open Food Facts](https://world.openfoodfacts.org/) bajo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Son colaborativos, pueden contener errores y se actualizan con nuevas versiones de la app.
 
 ## Sensaciones, dolor y estadísticas
 
@@ -95,7 +106,7 @@ Forza escribe un archivo `forza-<UUID>.json` por instalación. Combina los cambi
 
 Las series con identificadores distintos se conservan. Si editas el mismo registro en varios dispositivos, prevalece la edición con la fecha de modificación más reciente. Mantén sincronizados los relojes. Las eliminaciones dejan una marca en los archivos para que las copias anteriores no recuperen series borradas. Al editar simultáneamente una rutina, prevalece una sola versión de su lista de ejercicios. El idioma y el descanso predeterminado son locales. Los registros de dolor se combinan por identificador.
 
-**Privacidad y recuperación.** El diario usa IndexedDB y un registro temporal de escrituras pendientes en el almacenamiento local. Las copias JSON incluyen los datos en claro, incluidas las notas, el dolor, el esfuerzo y las marcas de eliminación. Guarda la carpeta en un espacio privado. **Nube → Exportar** crea una copia independiente. **Importar** valida y combina el archivo con tus datos. Exporta una copia antes de borrar los datos del navegador o desinstalar la app.
+**Privacidad y recuperación.** El diario usa IndexedDB y un registro temporal de escrituras pendientes en el almacenamiento local. Las copias JSON incluyen los datos en claro, incluidas las notas, el dolor, el esfuerzo, las comidas, el peso corporal y las marcas de eliminación. Guarda la carpeta en un espacio privado. **Nube → Exportar** crea una copia independiente. **Importar** valida y combina el archivo con tus datos. Exporta una copia antes de borrar los datos del navegador o desinstalar la app.
 
 ## Cómo se cuentan las marcas
 

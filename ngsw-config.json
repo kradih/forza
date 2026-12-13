@@ -13,6 +13,7 @@
           "/*.webmanifest",
           "/*.png",
           "/*.svg",
+          "/foods-es.bin",
           "/media/**",
           "/images/**"
         ]

@@ -963,6 +963,7 @@ dialog::backdrop {
   color: #dddde2;
 }
 .panel label.between {
+  margin-bottom: 12px;
   gap: 14px;
 }
 .close {

@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 test.beforeEach(async ({ page }) => {
   page.setDefaultTimeout(5000);
+  await page.addInitScript(() => localStorage.setItem('forza-language', 'es'));
   page.on('pageerror', (e) => {
     throw e;
   });

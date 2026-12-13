@@ -83,7 +83,7 @@ test('Récords independientes por sesión, peso y ejercicio, incluso tras correc
   assert.equal(r.reps.get(13)?.value, 9);
   assert.equal(r.volume?.value, 522);
   assert.ok(!medals.has('2'));
-  assert.deepEqual(medals.get('5'), ['Repeticiones', 'Volumen']);
+  assert.deepEqual(medals.get('5'), ['repetitions', 'volume']);
   b.sets[1].deleted = true;
   assert.equal(compute([a, b]).records.get('press')?.volume?.value, 480);
   assert.equal(compute([a]).records.get('remo1')?.volume?.value, 112);
@@ -107,5 +107,21 @@ test('Importar rechaza estructuras inválidas sin descartar los RIR de cero', ()
   assert.equal(backupSchema.parse(data).sessions[0].sets[0].rir, 0);
   for (const invalid of [{ rir: -1 }, { kg: -2 }, { reps: 0 }, { exercise: '__proto__' }, { at: 1 }]) {
     assert.equal(backupSchema.safeParse(backup({ ...entry('1'), ...invalid })).success, false);
+  }
+});
+
+test('All 48 exercises have bilingual names and cues, with searchable names in either language', () => {
+  for (const exercise of catalog) {
+    for (const language of ['en', 'es'] as const) {
+      assert.ok(exercise.name[language].trim());
+      assert.ok(exercise.cue[language].trim());
+      assert.ok(matches(exercise, exercise.name[language]));
+    }
+  }
+  for (const term of ['rear delt', 'calves', 'pull ups', 'bodyweight', 'hamstrings', 'biceps', 'pecho']) {
+    assert.ok(
+      catalog.some((e) => matches(e, term)),
+      term,
+    );
   }
 });

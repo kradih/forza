@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { en } from './i18n/en.ts';
+import { es } from './i18n/es.ts';
 import { exercises } from './catalog.ts';
 
 const time = z.int().min(0).max(8640000000000000);
@@ -14,7 +16,12 @@ const setSchema = z.object({
   reps: z.int().min(1).max(9999),
   rir: z.int().min(0).max(10).nullable(),
 });
-const template = { ...meta, name: z.string().trim().min(1).max(80), exercises: order };
+const template = {
+  ...meta,
+  name: z.string().trim().min(1).max(80),
+  nameKey: z.enum(['freeWorkout', 'push', 'pull', 'legDay']).optional(),
+  exercises: order,
+};
 const sessionSchema = z
   .object({
     ...template,
@@ -38,6 +45,15 @@ export type Session = z.infer<typeof sessionSchema>;
 export type Series = z.infer<typeof setSchema>;
 export type Routine = z.infer<typeof routineSchema>;
 
+// Only label built-in routines from older backups when they have never been edited.
+export function nameKey(item: Routine | Session) {
+  if (item.nameKey || 'sets' in item || item.updated !== 0) return item.nameKey;
+  if (item.id === 'push' && item.name === es.push) return 'push';
+  if (item.id === 'pull' && item.name === es.pull) return 'pull';
+  if (item.id === 'legs' && item.name === es.legDay) return 'legDay';
+  return undefined;
+}
+
 export function empty(): Backup {
   return {
     version: 1,
@@ -45,19 +61,22 @@ export function empty(): Backup {
     routines: [
       {
         id: 'push',
-        name: 'Empuje',
+        name: en.push,
+        nameKey: 'push' as const,
         cover: 0,
         exercises: ['press', 'inclinado', 'prono', 'laterales', 'frances'],
       },
       {
         id: 'pull',
-        name: 'Tirón',
+        name: en.pull,
+        nameKey: 'pull' as const,
         cover: 1,
         exercises: ['remo1', 'remo2', 'pullover', 'pajaros', 'martillo', 'giro'],
       },
       {
         id: 'legs',
-        name: 'Pierna',
+        name: en.legDay,
+        nameKey: 'legDay' as const,
         cover: 2,
         exercises: ['copa', 'bulgara', 'rumano', 'zancada', 'gemelos', 'puente'],
       },
@@ -65,7 +84,7 @@ export function empty(): Backup {
   };
 }
 
-export function startSession(name = 'Entrenamiento libre', ids: string[] = [], start = Date.now()): Session {
+export function startSession(name = en.freeWorkout, ids: string[] = [], start = Date.now()): Session {
   return {
     id: uuid(),
     name,
@@ -133,9 +152,10 @@ export interface Records {
   reps: Map<number, Mark>;
   last: Series;
 }
+export type Medal = 'weight' | 'oneRepMax' | 'repetitions' | 'volume';
 export function compute(sessions: Session[]) {
   const records = new Map<string, Records>();
-  const medals = new Map<string, string[]>();
+  const medals = new Map<string, Medal[]>();
   const totals = new Map<string, number>();
   const timeline = sessions
     .filter((s) => !s.deleted)
@@ -144,21 +164,21 @@ export function compute(sessions: Session[]) {
   for (const { session, set } of timeline) {
     const { at, kg, exercise, reps, id } = set;
     const r: Records = records.get(exercise) ?? { reps: new Map(), last: set };
-    const pr: string[] = [];
-    function beat(name: string, value: number, prev?: Mark) {
+    const pr: Medal[] = [];
+    function beat(name: Medal, value: number, prev?: Mark) {
       if (value <= (prev?.value ?? 0)) return prev;
       pr.push(name);
       return { value, at, session };
     }
-    r.kg = beat('Peso', kg, r.kg);
-    r.max = beat('1RM', estimate(set), r.max);
-    r.reps.set(kg, beat('Repeticiones', reps, r.reps.get(kg))!);
+    r.kg = beat('weight', kg, r.kg);
+    r.max = beat('oneRepMax', estimate(set), r.max);
+    r.reps.set(kg, beat('repetitions', reps, r.reps.get(kg))!);
     const key = session + '/' + exercise;
     const sum = decimal((totals.get(key) ?? 0) + volume(set));
     totals.set(key, sum);
     // Mark crossing the prior session best once, not every successive set.
     if (r.volume?.session === session) r.volume = { ...r.volume, value: sum, at };
-    else r.volume = beat('Volumen', sum, r.volume);
+    else r.volume = beat('volume', sum, r.volume);
     if (pr.length) medals.set(id, pr);
     r.last = set;
     records.set(exercise, r);
@@ -166,12 +186,6 @@ export function compute(sessions: Session[]) {
   return { records, medals };
 }
 
-const fmt = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
-export const num = (n: number) => fmt.format(n);
-export const clock = (at: number) =>
-  new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-export const date = (at: number) =>
-  new Date(at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 export const day = (at: number) => new Date(at).toLocaleDateString('sv-SE');
 export function timer(seconds: number) {
   const n = Math.floor(Math.max(0, seconds));

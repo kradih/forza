@@ -1,13 +1,13 @@
 import { Component, computed, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { I18n } from './i18n';
 import { Journal } from './journal';
 import { catalog, exercises, equipment, matches, type Exercise } from './catalog';
 import {
   uuid,
-  clock,
-  date,
   day,
-  num,
+  nameKey,
+  type Medal,
   setsOf,
   startSession,
   timer,
@@ -43,21 +43,22 @@ type Modal =
   templateUrl: './app.html',
 })
 export class App {
+  readonly i18n = inject(I18n);
   readonly db = inject(Journal);
   readonly ex = exercises;
   readonly equipment = equipment;
-  readonly clock = clock;
-  readonly date = date;
-  readonly num = num;
+  readonly clock = this.i18n.clock;
+  readonly date = this.i18n.date;
+  readonly num = this.i18n.num;
   readonly timer = timer;
   readonly total = total;
   readonly sets = setsOf;
   readonly count = catalog.length;
   readonly nav = [
-    { id: 'entrenar', icon: 'dumbbell', label: 'Entrenar' },
-    { id: 'historial', icon: 'history', label: 'Historial' },
-    { id: 'ejercicios', icon: 'grid', label: 'Ejercicios' },
-    { id: 'records', icon: 'trophy', label: 'Récords' },
+    { id: 'entrenar', icon: 'dumbbell', label: 'train' },
+    { id: 'historial', icon: 'history', label: 'history' },
+    { id: 'ejercicios', icon: 'grid', label: 'exercises' },
+    { id: 'records', icon: 'trophy', label: 'records' },
   ] as const;
   readonly route = signal(location.hash.slice(1) || 'entrenar');
   readonly session = computed(() => this.db.sessions().find((s) => 'sesion/' + s.id === this.route()));
@@ -75,7 +76,7 @@ export class App {
   readonly remaining = computed(() => Math.max(0, Math.ceil((this.db.until() - this.now()) / 1000)));
   readonly today = computed(() => day(this.now()));
   readonly todayLabel = computed(() =>
-    new Date(this.today() + 'T12:00:00').toLocaleDateString('es-ES', {
+    new Date(this.today() + 'T12:00:00').toLocaleDateString(this.i18n.locale(), {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -85,7 +86,7 @@ export class App {
   readonly week = computed(() => {
     const d = new Date(this.today() + 'T12:00:00');
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + this.offset() * 7);
-    const days = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((name, i) => {
+    const days = this.i18n.text().weekdays.map((name, i) => {
       const dt = new Date(d);
       dt.setDate(dt.getDate() + i);
       const key = day(dt.getTime());
@@ -93,7 +94,7 @@ export class App {
       return {
         name,
         key,
-        short: dt.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }),
+        short: dt.toLocaleDateString(this.i18n.locale(), { day: 'numeric', month: 'short' }),
         number: dt.getDate(),
         sessions,
       };
@@ -148,7 +149,7 @@ export class App {
       const now = Date.now();
       if (this.db.until() && this.db.until() <= now) {
         if (now - this.db.until() < 5000 && this.active()) {
-          this.toast('Descanso terminado');
+          this.toast(this.i18n.text().restDone);
           navigator.vibrate?.([150, 75, 150]);
         }
         this.db.setUntil(0);
@@ -206,9 +207,16 @@ export class App {
     this.selected = e;
     this.show('exercise');
   }
+  displayName(item: Routine | Session) {
+    const key = nameKey(item);
+    return key ? this.i18n.text()[key] : item.name;
+  }
+  medalText(medals: Medal[]) {
+    return 'PR · ' + medals.map((key) => this.i18n.text()[key]).join(' · ');
+  }
   preview(r: Routine) {
     this.creating = false;
-    this.draft = structuredClone(r);
+    this.draft = { ...structuredClone(r), name: this.displayName(r), nameKey: nameKey(r) };
     this.show('routine');
   }
   newRoutine() {
@@ -221,10 +229,13 @@ export class App {
     [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
   }
   saveRoutine(deleted = false) {
-    const name = this.draft.name.trim() || 'Rutina';
-    this.db.save({ ...this.draft, name, updated: Date.now(), deleted });
+    const ui = this.i18n.text();
+    const name = this.draft.name.trim() || ui.routine;
+    const originalKey = this.draft.nameKey;
+    const key = originalKey && name === ui[originalKey] ? originalKey : undefined;
+    this.db.save({ ...this.draft, name, nameKey: key, updated: Date.now(), deleted });
     this.close();
-    this.toast(deleted ? 'Rutina eliminada' : 'Rutina guardada');
+    this.toast(deleted ? ui.routineDeleted : ui.routineSaved);
   }
   open(s: Session) {
     this.go('sesion/' + s.id);
@@ -236,7 +247,11 @@ export class App {
       this.open(running);
       return;
     }
-    const session = startSession(template?.name, template?.exercises);
+    const session = startSession(
+      template ? this.displayName(template) : this.i18n.text().freeWorkout,
+      template?.exercises,
+    );
+    session.nameKey = template ? nameKey(template) : 'freeWorkout';
     this.db.save(session);
     this.db.setUntil(0);
     this.open(session);
@@ -246,12 +261,13 @@ export class App {
     this.db.save({ ...s, ...changes, updated: Math.max(s.updated + 1, Date.now()) });
   }
   rename(s: Session) {
-    this.title = s.name;
+    this.title = this.displayName(s);
     this.show('rename');
   }
   saveName(s: Session) {
     if (!this.title.trim()) return;
-    this.patch(s, { name: this.title.trim() });
+    if (this.title.trim() !== this.displayName(s))
+      this.patch(s, { name: this.title.trim(), nameKey: undefined });
     this.close();
   }
   addExercise(e: Exercise): void {
@@ -306,7 +322,7 @@ export class App {
       60,
     );
     const medals = this.db.stats().medals.get(set.id);
-    if (medals) this.toast('PR · ' + medals.join(' · '));
+    if (medals) this.toast(this.medalText(medals));
   }
   edit(t: Series) {
     this.editing = t;
@@ -330,16 +346,16 @@ export class App {
     if (!s.end) this.db.setUntil(0);
     this.patch(s, { deleted: true });
     this.go(s.end ? 'historial' : 'entrenar');
-    this.toast('Entrenamiento eliminado');
+    this.toast(this.i18n.text().workoutDeleted);
   }
   async import(input: HTMLInputElement) {
     const file = input.files?.[0];
     if (!file) return;
     try {
       await this.db.import(file);
-      this.transfer.set('Copia combinada con el diario.');
+      this.transfer.set(this.i18n.text().merged);
     } catch {
-      this.transfer.set('No se pudo importar. Elige un archivo JSON de Forza válido.');
+      this.transfer.set(this.i18n.text().importError);
     }
     input.value = '';
   }
@@ -348,7 +364,7 @@ export class App {
       await this.db.export();
     } catch (err) {
       if ((err as Error).name !== 'AbortError' && (err as { code?: string }).code !== 'CANCELLED') {
-        this.transfer.set('No se pudo exportar la copia.');
+        this.transfer.set(this.i18n.text().exportError);
       }
     }
   }

@@ -1,7 +1,7 @@
 [package]
 name = "forza"
 version = "1.0.0"
-description = "Diario personal de entrenamiento de fuerza"
+description = "Personal strength training journal"
 edition = "2021"
 publish = false
 

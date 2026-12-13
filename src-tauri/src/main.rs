@@ -6,11 +6,12 @@ use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 fn file_error(error: std::io::Error) -> String {
-    format!("Comprueba la carpeta y sus permisos. {error}")
+    error.to_string()
 }
 
 #[tauri::command]
 async fn choose_folder(
+    language: String,
     window: WebviewWindow,
     folder: State<'_, LinkedFolder>,
 ) -> Result<Option<String>, String> {
@@ -18,7 +19,11 @@ async fn choose_folder(
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Elige la carpeta de Forza")
+        .set_title(if language == "es" {
+            "Elige la carpeta de Forza"
+        } else {
+            "Choose your Forza folder"
+        })
         .blocking_pick_folder();
     let Some(path) = selected else {
         return Ok(None);
@@ -54,14 +59,23 @@ async fn write_snapshot(
 }
 
 #[tauri::command]
-async fn export_backup(window: WebviewWindow, data: String) -> Result<(), String> {
+async fn export_backup(
+    window: WebviewWindow,
+    data: String,
+    language: String,
+) -> Result<(), String> {
+    let (title, filter, filename) = if language == "es" {
+        ("Exportar copia de Forza", "Copia JSON", "forza-copia.json")
+    } else {
+        ("Export Forza backup", "JSON backup", "forza-backup.json")
+    };
     let file = window
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Exportar copia de Forza")
-        .add_filter("Copia JSON", &["json"])
-        .set_file_name("forza-copia.json")
+        .set_title(title)
+        .add_filter(filter, &["json"])
+        .set_file_name(filename)
         .blocking_save_file();
     if let Some(file) = file {
         let path = file.into_path().map_err(|e| e.to_string())?;
@@ -92,5 +106,5 @@ fn main() {
             export_backup
         ])
         .run(tauri::generate_context!())
-        .expect("Error al iniciar Forza");
+        .expect("Failed to start Forza");
 }

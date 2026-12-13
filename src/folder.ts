@@ -1,3 +1,4 @@
+import type { Language } from './i18n';
 import { native } from './native';
 import { del, get, set } from 'idb-keyval';
 import { backupSchema, merge, type Backup } from './model.ts';
@@ -11,6 +12,15 @@ const mode: Mode = { mode: 'readwrite' };
 const browser = window as Window & { showDirectoryPicker?: (options: Mode) => Promise<Directory> };
 export const folderSupported = Boolean(native || browser.showDirectoryPicker);
 
+export class FolderError extends Error {
+  constructor(
+    readonly reason: 'permissionError' | 'readError',
+    readonly filename = '',
+  ) {
+    super(reason);
+  }
+}
+
 export class Folder {
   private handle?: Directory;
   async restore() {
@@ -18,8 +28,8 @@ export class Folder {
     this.handle = await get<Directory>('folder');
     return this.handle?.name;
   }
-  async choose() {
-    if (native) return (await native.choose()).name;
+  async choose(language: Language) {
+    if (native) return (await native.choose({ language })).name;
     const directory = await browser.showDirectoryPicker!(mode);
     await set('folder', directory);
     this.handle = directory;
@@ -34,7 +44,7 @@ export class Folder {
     if (native) return (await native.read()).files;
     const dir = this.handle!;
     const permission = manual ? await dir.requestPermission(mode) : await dir.queryPermission(mode);
-    if (permission !== 'granted') throw new Error('Pulsa Sincronizar para autorizar el acceso a la carpeta.');
+    if (permission !== 'granted') throw new FolderError('permissionError');
     const files: Record<string, string> = {};
     for await (const [name, handle] of dir.entries()) {
       if (handle.kind !== 'file' || !/^forza-[0-9a-f-]{36}\.json$/.test(name)) continue;
@@ -51,7 +61,7 @@ export class Folder {
       try {
         result = merge(result, backupSchema.parse(JSON.parse(contents)));
       } catch {
-        throw new Error('No se puede leer ' + filename + '. Comprueba la copia en tu carpeta.');
+        throw new FolderError('readError', filename);
       }
     }
     const data = JSON.stringify(result);

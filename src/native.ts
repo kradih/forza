@@ -1,21 +1,22 @@
+import type { Language } from './i18n';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 interface NativeFolder {
-  choose(): Promise<{ name: string }>;
+  choose(options: { language: Language }): Promise<{ name: string }>;
   status(): Promise<{ name?: string }>;
   read(): Promise<{ files: Record<string, string> }>;
   write(options: { name: string; data: string }): Promise<void>;
   forget(): Promise<void>;
-  exportBackup(options: { data: string }): Promise<void>;
+  exportBackup(options: { data: string; language: Language }): Promise<void>;
 }
 
 // The WebView never receives the selected path. The native host opens the
 // chooser and limits subsequent automatic access to its Forza snapshots.
 const desktop: NativeFolder = {
-  async choose() {
-    const name = await invoke<string | null>('choose_folder');
-    if (!name) throw new DOMException('Selección cancelada', 'AbortError');
+  async choose(options) {
+    const name = await invoke<string | null>('choose_folder', options);
+    if (!name) throw new DOMException('', 'AbortError');
     return { name };
   },
   async status() {

@@ -1,11 +1,13 @@
 import { native } from './native';
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { get, update } from 'idb-keyval';
-import { Folder, folderSupported } from './folder';
+import { I18n } from './i18n';
+import { Folder, FolderError, folderSupported } from './folder';
 import { uuid, backupSchema, compute, empty, merge, type Backup, type Session, type Routine } from './model';
 
 @Injectable({ providedIn: 'root' })
 export class Journal {
+  private readonly i18n = inject(I18n);
   private readonly folder = new Folder();
   private readonly tabs = new BroadcastChannel('forza');
   private device = '';
@@ -15,8 +17,22 @@ export class Journal {
   readonly folderName = signal('');
   readonly lastSync = signal(0);
   readonly syncing = signal(false);
-  readonly syncError = signal('');
-  readonly error = signal('');
+  private readonly syncFailure = signal<
+    'restoreError' | 'folderError' | 'unlinkError' | 'syncError' | FolderError | null
+  >(null);
+  private readonly storageFailure = signal<'openError' | 'writeError' | null>(null);
+  readonly syncError = computed(() => {
+    const failure = this.syncFailure();
+    if (!failure) return '';
+    const ui = this.i18n.text();
+    if (failure instanceof FolderError)
+      return failure.reason === 'readError' ? ui.readError(failure.filename) : ui.permissionError;
+    return ui[failure];
+  });
+  readonly error = computed(() => {
+    const failure = this.storageFailure();
+    return failure ? this.i18n.text()[failure] : '';
+  });
   readonly ready = signal(false);
   readonly data = signal<Backup>(empty());
   readonly routines = computed(() => this.data().routines.filter((r) => !r.deleted));
@@ -62,16 +78,14 @@ export class Journal {
       this.until.set(Number(localStorage.getItem('forza-until') ?? 0));
       this.ready.set(true);
     } catch {
-      this.error.set(
-        'No se ha podido abrir el diario local. Revisa el almacenamiento y recarga la aplicación.',
-      );
+      this.storageFailure.set('openError');
       return;
     }
     try {
       this.folderName.set((await this.folder.restore()) ?? '');
       await this.sync();
     } catch {
-      this.syncError.set('Vuelve a elegir tu carpeta para recuperar el acceso.');
+      this.syncFailure.set('restoreError');
     }
   }
 
@@ -92,16 +106,14 @@ export class Journal {
     }
   }
   private writeError() {
-    this.error.set(
-      'No se pudieron guardar los cambios en el dispositivo. Exporta una copia antes de cerrar.',
-    );
+    this.storageFailure.set('writeError');
   }
   private async persist(snapshot: Backup, pendingKey?: string) {
     try {
       await update<Backup>('journal', (old) => (old ? merge(old, snapshot) : snapshot));
       if (pendingKey) localStorage.removeItem(pendingKey);
       this.tabs.postMessage(true);
-      this.error.set('');
+      this.storageFailure.set(null);
     } catch {
       this.writeError();
     }
@@ -131,12 +143,12 @@ export class Journal {
   }
   async connect() {
     try {
-      this.folderName.set(await this.folder.choose());
+      this.folderName.set(await this.folder.choose(this.i18n.language()));
       this.lastSync.set(0);
       await this.sync(true);
     } catch (e) {
       if ((e as Error).name !== 'AbortError' && (e as { code?: string }).code !== 'CANCELLED')
-        this.syncError.set('No se ha podido abrir la carpeta.');
+        this.syncFailure.set('folderError');
     }
   }
   async disconnect() {
@@ -144,9 +156,9 @@ export class Journal {
       await this.folder.forget();
       this.folderName.set('');
       this.lastSync.set(0);
-      this.syncError.set('');
+      this.syncFailure.set(null);
     } catch {
-      this.syncError.set('No se pudo desvincular la carpeta. Inténtalo de nuevo.');
+      this.syncFailure.set('unlinkError');
     }
   }
   async sync(manual = false) {
@@ -159,14 +171,10 @@ export class Journal {
     try {
       const result = await this.folder.sync(this.device, this.data(), manual);
       if (this.combine(result)) await this.persist(this.data());
-      this.syncError.set('');
+      this.syncFailure.set(null);
       this.lastSync.set(Date.now());
     } catch (e) {
-      this.syncError.set(
-        e instanceof Error && e.name === 'Error'
-          ? e.message
-          : 'No se ha podido sincronizar. Revisa el acceso a la carpeta. El diario sigue en tu dispositivo.',
-      );
+      this.syncFailure.set(e instanceof FolderError ? e : 'syncError');
     } finally {
       this.syncing.set(false);
       if (this.retry) {
@@ -180,8 +188,12 @@ export class Journal {
     if (this.combine(backup)) this.changed(backup);
   }
   async export() {
-    if (native) return native.exportBackup({ data: JSON.stringify(this.data(), null, 2) });
-    const file = new File([JSON.stringify(this.data(), null, 2)], 'forza-copia.json', {
+    if (native)
+      return native.exportBackup({
+        language: this.i18n.language(),
+        data: JSON.stringify(this.data(), null, 2),
+      });
+    const file = new File([JSON.stringify(this.data(), null, 2)], this.i18n.text().backupFile, {
       type: 'application/json',
     });
     if (navigator.canShare?.({ files: [file] })) {

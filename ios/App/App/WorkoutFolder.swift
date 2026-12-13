@@ -40,7 +40,8 @@ final class WorkoutFolder: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate
                 return
             }
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            let file = directory.appendingPathComponent("forza-copia.json")
+            let filename = call.getString("language") == "es" ? "forza-copia.json" : "forza-backup.json"
+            let file = directory.appendingPathComponent(filename)
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
                 try data.write(to: file, atomically: true, encoding: .utf8)

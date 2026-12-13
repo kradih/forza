@@ -2,5 +2,7 @@
   "appId": "app.forza.diario",
   "appName": "Forza",
   "webDir": "dist/forza/browser",
+  "android": { "backgroundColor": "#0e0e10", "loggingBehavior": "none" },
+  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" } },
   "ios": { "contentInset": "never" }
 }

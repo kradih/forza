@@ -59,19 +59,12 @@ export class FoodScanner {
       this.stream = stream;
       video.srcObject = stream;
       await video.play();
-      const { barcodeReader } = await import('./barcode');
+      const { scanBarcode } = await import('./barcode');
       if (this.stopped) return;
-      this.controls = barcodeReader().scan(
+      this.controls = scanBarcode(
         video,
-        (result, _error, controls) => {
-          if (result && validBarcode(result.getText())) {
-            controls.stop();
-            this.found.emit(result.getText());
-          }
-        },
-        (error) => {
-          if (error) this.stop();
-        },
+        (code) => this.found.emit(code),
+        () => this.stop(),
       );
     } catch {
       this.stop();

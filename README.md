@@ -4,7 +4,7 @@
 
 ![Forza home screen with sample workouts](docs/forza.png)
 
-Forza is an offline strength training journal for Linux, macOS, iPhone, iPad and the web. Log dumbbell and bodyweight exercises, build routines, track personal records and see how your workouts feel over time.
+Forza is an offline strength training journal for Linux, macOS, Android, iPhone, iPad and the web. Log dumbbell and bodyweight exercises, build routines, track personal records and see how your workouts feel over time.
 
 Forza opens in English. Choose **Settings → Language → Español** to switch to Spanish. Search for any of the 48 exercises in either language.
 
@@ -81,11 +81,18 @@ npm run install:omarchy
 | Linux archive | `npm run linux:archive` | Executable, launcher, icons and installer in a tarball, plus a separate checksum |
 | Arch Linux | `npm run linux:arch` | Local pacman package in `dist/` using `makepkg` |
 | macOS 14+ | `npm run macos` | Universal `dist/Forza.app` |
+| Android 8+ | `npm run android:apk` | Capacitor 9 debug APK at `dist/Forza-Android.apk` |
 | iOS and iPadOS 16+ | `npm run ios` | Synced Capacitor project for Xcode |
+
+For Android, use JDK 21 and Android SDK Platform 37 with Build Tools. Set `ANDROID_HOME`, add `platform-tools` to your path and run `adb install -r dist/Forza-Android.apk` with an emulator running or a USB debugging device connected. To use Android Studio, run `npm run android` followed by `npx cap open android`. Repeat the sync after web or catalogue changes.
+
+The Android app runs in airplane mode from first launch. It requests camera access when you select **Scan** and accepts typed codes if access is denied. Use Android’s folder picker to choose a local subfolder in **Documents** for offline backups. The app requests neither Internet nor broad storage permissions. Export your journal before uninstalling or switching phones.
 
 On a Mac with Xcode, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` before building the universal macOS app. For iOS, run `npx cap open ios` after syncing, select your signing team and run the App target on your device. See the [Spanish guide](README.es.md) for additional build and signing options.
 
 ## Tests
+
+Run `npm run test:android` with a dedicated Android emulator in airplane mode. Gradle installs and removes the app during the test. Use `ANDROID_SERIAL=emulator-5554 npm run test:android` to target a specific emulator from `adb devices`. This checks offline startup, the bundled food catalogue, the folder plugin and the Android Back button.
 
 ```bash
 npm test

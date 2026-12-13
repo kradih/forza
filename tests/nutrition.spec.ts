@@ -24,9 +24,11 @@ test('El escáner busca un EAN sin conexión, calcula dos raciones y persiste tr
       value: async () => {
         // Encoded EAN-13 8480000209085, including its guard bars and check digit.
         const canvas = document.createElement('canvas');
-        canvas.width = 480;
-        canvas.height = 240;
+        const sideways = Reflect.get(window, 'rotateCamera');
+        canvas.width = sideways ? 240 : 480;
+        canvas.height = sideways ? 480 : 240;
         const ctx = canvas.getContext('2d')!;
+        if (sideways) ctx.setTransform(0, 1, -1, 0, 240, 0);
         const video = canvas.captureStream(10);
         const bits = 'a8c48d4e9c6ab672e9ca44ea'
           .split('')
@@ -74,8 +76,14 @@ test('El escáner busca un EAN sin conexión, calcula dos raciones y persiste tr
     await button(page, 'Buscar').click();
   }
   await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('120');
-  if (!typed)
+  if (!typed) {
     await expect.poll(() => page.evaluate(() => Reflect.get(window, 'testTrack').readyState)).toBe('ended');
+    await button(page, 'Cerrar').click();
+    await page.evaluate(() => Reflect.set(window, 'rotateCamera', true));
+    await button(page, 'Escanear').click();
+    await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('120');
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'testTrack').readyState)).toBe('ended');
+  }
   await expect(page.locator('.preview')).toContainText('62 kcal');
   await button(page, '2 Raciones · 240 g').click();
   await button(page, 'Añadir al diario').click();

@@ -6,7 +6,7 @@
 
 Forza es un diario de entrenamiento de fuerza, nutrición y peso corporal en inglés y español. Al abrirlo por primera vez está en inglés. En **Settings → Language** selecciona **Español**. La aplicación recuerda el idioma en ese dispositivo.
 
-La PWA de Angular 22 y las aplicaciones nativas para Linux, macOS, iOS y iPadOS comparten la interfaz y el formato de datos. Los entrenamientos se guardan en el dispositivo. La sincronización por carpeta es opcional.
+La PWA de Angular 22 y las aplicaciones para Linux, macOS, Android, iOS y iPadOS comparten la interfaz y el formato de datos. El diario se guarda en el dispositivo. La sincronización por carpeta es opcional.
 
 ## Primera sesión
 
@@ -44,6 +44,7 @@ Los binarios incluyen el resultado de compilar Angular, las imágenes y las fuen
 | --- | --- | --- |
 | Linux | Tauri 2 y WebKitGTK | `dist/forza-linux` y paquete opcional para Arch |
 | macOS 14 o posterior | Tauri 2 y WKWebView | `dist/Forza.app` universal para Apple Silicon e Intel |
+| Android 8 o posterior | Capacitor 9 y Android System WebView | APK de depuración en `dist/Forza-Android.apk` |
 | iOS y iPadOS 16 o posterior | Capacitor 9 y WKWebView | Un único destino de Xcode para ambos dispositivos |
 
 **Si ya usabas la PWA**, vincula la misma carpeta en ella y en la aplicación nativa o utiliza **Nube → Exportar** y luego **Importar**. Cada aplicación, navegador y origen web usa su propio almacenamiento local.
@@ -75,6 +76,20 @@ npm run linux
 # Opcional en Arch
 npm run linux:arch
 ```
+
+### Android
+
+Para compilar utiliza Node.js 26, JDK 21 y el SDK de Android con la plataforma 37 y las herramientas de compilación. Configura `ANDROID_HOME` y añade `platform-tools` al `PATH`. Arranca un emulador o conecta un dispositivo con depuración USB y ejecuta estos comandos desde la raíz del proyecto.
+
+```bash
+npm ci
+npm run android:apk
+adb install -r dist/Forza-Android.apk
+```
+
+Para trabajar en Android Studio ejecuta `npm run android` y luego `npx cap open android`. Repite `npm run android` tras cambiar el código web o el catálogo.
+
+El APK incluye el catálogo y funciona desde el primer arranque en modo avión. La app solicita acceso a la cámara al pulsar **Escanear**. Puedes introducir el código a mano si deniegas el permiso. Para las copias sin conexión, elige una subcarpeta local en **Documentos** mediante el selector de Android. La app no solicita permiso de Internet ni acceso general al almacenamiento. Antes de desinstalar o cambiar de móvil, usa **Sincronización → Exportar** para conservar el diario.
 
 ### macOS, iPhone y iPad
 
@@ -123,6 +138,8 @@ Los 48 ejercicios se definen en [src/catalog.ts](src/catalog.ts). El buscador ac
 Las imágenes de [public/images](public/images) son ilustraciones generadas con la herramienta integrada `image_gen`. Sirven para reconocer los movimientos y pueden contener imprecisiones de postura o agarre. Los [prompts originales](docs/imagenes.md) incluyen las ocho láminas de ejercicios y las dos imágenes de portada y rutinas.
 
 ## Verificación
+
+Con un emulador Android de pruebas en modo avión, ejecuta `npm run test:android`. Si hay varios dispositivos, indica el emulador con `ANDROID_SERIAL=emulator-5554 npm run test:android` y sustituye el identificador por el que muestre `adb devices`. Gradle instala y desinstala la app de prueba. Se comprueba el arranque sin permiso de Internet, la lectura del catálogo, el acceso al complemento de carpetas y el botón Atrás.
 
 ```bash
 npm test

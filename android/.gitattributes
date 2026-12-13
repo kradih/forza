@@ -1,0 +1,4 @@
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+# Capacitor rewrites this file with a final empty line on every sync.
+capacitor.settings.gradle whitespace=-blank-at-eof

@@ -32,6 +32,6 @@ const desktop: NativeFolder = {
 
 export const native = isTauri()
   ? desktop
-  : Capacitor.getPlatform() === 'ios'
+  : Capacitor.isNativePlatform()
     ? registerPlugin<NativeFolder>('WorkoutFolder')
     : null;

@@ -1,0 +1,197 @@
+import { native } from './native';
+import { computed, Injectable, signal } from '@angular/core';
+import { get, update } from 'idb-keyval';
+import { Folder, folderSupported } from './folder';
+import { uuid, backupSchema, compute, empty, merge, type Backup, type Session, type Routine } from './model';
+
+@Injectable({ providedIn: 'root' })
+export class Journal {
+  private readonly folder = new Folder();
+  private readonly tabs = new BroadcastChannel('forza');
+  private device = '';
+  private pending?: number;
+  private retry = false;
+  readonly supported = folderSupported;
+  readonly folderName = signal('');
+  readonly lastSync = signal(0);
+  readonly syncing = signal(false);
+  readonly syncError = signal('');
+  readonly error = signal('');
+  readonly ready = signal(false);
+  readonly data = signal<Backup>(empty());
+  readonly routines = computed(() => this.data().routines.filter((r) => !r.deleted));
+  readonly sessions = computed(() =>
+    this.data()
+      .sessions.filter((s) => !s.deleted)
+      .sort((a, b) => b.start - a.start),
+  );
+  readonly stats = computed(() => compute(this.sessions()));
+  readonly rest = signal(90);
+  readonly until = signal(0);
+
+  constructor() {
+    void this.load();
+    this.tabs.onmessage = async () => {
+      const other = await get<Backup>('journal');
+      if (other) this.combine(other);
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void this.sync();
+    });
+    window.addEventListener('online', () => void this.sync());
+    window.setInterval(() => {
+      if (!document.hidden && !this.syncError()) void this.sync();
+    }, 60_000);
+  }
+
+  private async load() {
+    try {
+      await update<string>('device', (old) => old || uuid());
+      this.device = (await get<string>('device'))!;
+      const saved = await get('journal');
+      if (saved) this.data.set(backupSchema.parse(saved));
+      // Reload may interrupt an IndexedDB transaction. Replay its small pending
+      // patch before showing the journal, even if the previous tab has closed.
+      for (const key of Object.keys(localStorage).filter((k) => k.startsWith('forza-pending-'))) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        this.combine(backupSchema.parse(JSON.parse(raw)));
+        await this.persist(this.data(), key);
+      }
+      this.rest.set(Number(localStorage.getItem('forza-rest') ?? 90));
+      this.until.set(Number(localStorage.getItem('forza-until') ?? 0));
+      this.ready.set(true);
+    } catch {
+      this.error.set(
+        'No se ha podido abrir el diario local. Revisa el almacenamiento y recarga la aplicación.',
+      );
+      return;
+    }
+    try {
+      this.folderName.set((await this.folder.restore()) ?? '');
+      await this.sync();
+    } catch {
+      this.syncError.set('Vuelve a elegir tu carpeta para recuperar el acceso.');
+    }
+  }
+
+  setRest(seconds: number) {
+    this.rest.set(seconds);
+    try {
+      localStorage.setItem('forza-rest', String(seconds));
+    } catch {
+      this.writeError();
+    }
+  }
+  setUntil(at: number) {
+    this.until.set(at);
+    try {
+      localStorage.setItem('forza-until', String(at));
+    } catch {
+      this.writeError();
+    }
+  }
+  private writeError() {
+    this.error.set(
+      'No se pudieron guardar los cambios en el dispositivo. Exporta una copia antes de cerrar.',
+    );
+  }
+  private async persist(snapshot: Backup, pendingKey?: string) {
+    try {
+      await update<Backup>('journal', (old) => (old ? merge(old, snapshot) : snapshot));
+      if (pendingKey) localStorage.removeItem(pendingKey);
+      this.tabs.postMessage(true);
+      this.error.set('');
+    } catch {
+      this.writeError();
+    }
+  }
+  private combine(incoming: Backup) {
+    const combined = merge(this.data(), incoming);
+    if (JSON.stringify(this.data()) === JSON.stringify(combined)) return false;
+    this.data.set(combined);
+    return true;
+  }
+  save(item: Session | Routine) {
+    const patch: Backup = { version: 1, sessions: [], routines: [] };
+    if ('sets' in item) patch.sessions.push(item);
+    else patch.routines.push(item);
+    if (this.combine(patch)) this.changed(patch);
+  }
+  private changed(patch: Backup) {
+    const key = 'forza-pending-' + uuid();
+    try {
+      localStorage.setItem(key, JSON.stringify(patch));
+    } catch {
+      /* A large import can exceed localStorage. Still write to IndexedDB. */
+    }
+    void this.persist(this.data(), key);
+    window.clearTimeout(this.pending);
+    this.pending = window.setTimeout(() => this.sync(), 750);
+  }
+  async connect() {
+    try {
+      this.folderName.set(await this.folder.choose());
+      this.lastSync.set(0);
+      await this.sync(true);
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError' && (e as { code?: string }).code !== 'CANCELLED')
+        this.syncError.set('No se ha podido abrir la carpeta.');
+    }
+  }
+  async disconnect() {
+    try {
+      await this.folder.forget();
+      this.folderName.set('');
+      this.lastSync.set(0);
+      this.syncError.set('');
+    } catch {
+      this.syncError.set('No se pudo desvincular la carpeta. Inténtalo de nuevo.');
+    }
+  }
+  async sync(manual = false) {
+    if (!this.folderName() || !this.ready()) return;
+    if (this.syncing()) {
+      this.retry = true;
+      return;
+    }
+    this.syncing.set(true);
+    try {
+      const result = await this.folder.sync(this.device, this.data(), manual);
+      if (this.combine(result)) await this.persist(this.data());
+      this.syncError.set('');
+      this.lastSync.set(Date.now());
+    } catch (e) {
+      this.syncError.set(
+        e instanceof Error && e.name === 'Error'
+          ? e.message
+          : 'No se ha podido sincronizar. Revisa el acceso a la carpeta. El diario sigue en tu dispositivo.',
+      );
+    } finally {
+      this.syncing.set(false);
+      if (this.retry) {
+        this.retry = false;
+        void this.sync();
+      }
+    }
+  }
+  async import(file: File) {
+    const backup = backupSchema.parse(JSON.parse(await file.text()));
+    if (this.combine(backup)) this.changed(backup);
+  }
+  async export() {
+    if (native) return native.exportBackup({ data: JSON.stringify(this.data(), null, 2) });
+    const file = new File([JSON.stringify(this.data(), null, 2)], 'forza-copia.json', {
+      type: 'application/json',
+    });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+}

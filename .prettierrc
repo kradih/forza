@@ -1,0 +1,8 @@
+{
+  "singleQuote": true,
+  "printWidth": 110,
+  "trailingComma": "all",
+  "overrides": [
+    { "files": ["src/app.html"], "options": { "parser": "angular" } }
+  ]
+}

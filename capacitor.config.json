@@ -1,0 +1,6 @@
+{
+  "appId": "app.forza.diario",
+  "appName": "Forza",
+  "webDir": "dist/forza/browser",
+  "ios": { "contentInset": "never" }
+}

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Forza
+Comment=Track strength workouts and personal records
+Comment[es]=Registra tus entrenamientos de fuerza y récords personales
+Exec=forza
+Icon=forza
+StartupWMClass=forza
+Terminal=false
+Categories=Science;Sports;
+Keywords=gym;workout;fitness;strength;
+Keywords[es]=gimnasio;entrenamiento;fuerza;pesas;

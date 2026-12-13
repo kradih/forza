@@ -1,0 +1,355 @@
+import { Component, computed, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Journal } from './journal';
+import { catalog, exercises, equipment, matches, type Exercise } from './catalog';
+import {
+  uuid,
+  clock,
+  date,
+  day,
+  num,
+  setsOf,
+  startSession,
+  timer,
+  total,
+  type Routine,
+  type Series,
+  type Session,
+} from './model';
+import { ExerciseList, Icon, SetForm, type Values } from './ui';
+
+type Modal =
+  | 'settings'
+  | 'exercise'
+  | 'picker'
+  | 'routine'
+  | 'builder'
+  | 'pickRoutine'
+  | 'edit'
+  | 'deleteSet'
+  | 'finish'
+  | 'deleteSession'
+  | 'deleteRoutine'
+  | 'removeExercise'
+  | 'rename'
+  | 'prInfo'
+  | 'sync'
+  | 'done'
+  | 'none';
+
+@Component({
+  selector: 'forza-app',
+  imports: [FormsModule, ExerciseList, Icon, SetForm],
+  templateUrl: './app.html',
+})
+export class App {
+  readonly db = inject(Journal);
+  readonly ex = exercises;
+  readonly equipment = equipment;
+  readonly clock = clock;
+  readonly date = date;
+  readonly num = num;
+  readonly timer = timer;
+  readonly total = total;
+  readonly sets = setsOf;
+  readonly count = catalog.length;
+  readonly nav = [
+    { id: 'entrenar', icon: 'dumbbell', label: 'Entrenar' },
+    { id: 'historial', icon: 'history', label: 'Historial' },
+    { id: 'ejercicios', icon: 'grid', label: 'Ejercicios' },
+    { id: 'records', icon: 'trophy', label: 'Récords' },
+  ] as const;
+  readonly route = signal(location.hash.slice(1) || 'entrenar');
+  readonly session = computed(() => this.db.sessions().find((s) => 'sesion/' + s.id === this.route()));
+  readonly active = computed(() => this.db.sessions().find((s) => !s.end));
+  readonly current = computed(() =>
+    this.session()
+      ? this.session()!.end
+        ? 'historial'
+        : 'entrenar'
+      : this.nav.some((n) => n.id === this.route())
+        ? this.route()
+        : 'entrenar',
+  );
+  readonly now = signal(Date.now());
+  readonly remaining = computed(() => Math.max(0, Math.ceil((this.db.until() - this.now()) / 1000)));
+  readonly today = computed(() => day(this.now()));
+  readonly todayLabel = computed(() =>
+    new Date(this.today() + 'T12:00:00').toLocaleDateString('es-ES', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+  );
+  readonly offset = signal(0);
+  readonly week = computed(() => {
+    const d = new Date(this.today() + 'T12:00:00');
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + this.offset() * 7);
+    const days = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((name, i) => {
+      const dt = new Date(d);
+      dt.setDate(dt.getDate() + i);
+      const key = day(dt.getTime());
+      const sessions = this.db.sessions().filter((s) => day(s.start) === key && setsOf(s).length > 0);
+      return {
+        name,
+        key,
+        short: dt.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }),
+        number: dt.getDate(),
+        sessions,
+      };
+    });
+    const sessions = days.flatMap((d) => d.sessions);
+    const sets = sessions.flatMap((s) => setsOf(s));
+    return { days, sessions: sessions.length, sets: sets.length, volume: total(sets) };
+  });
+  readonly query = signal('');
+  readonly bestSession = computed(() => {
+    let best: { session: Session; volume: number } | undefined;
+    for (const session of this.db.sessions()) {
+      const volume = total(setsOf(session));
+      if (volume > (best?.volume ?? 0)) best = { session, volume };
+    }
+    return best;
+  });
+  readonly records = computed(() =>
+    Array.from(this.db.stats().records, ([id, r]) => ({
+      ...r,
+      exercise: exercises[id],
+      weights: Array.from(r.reps.entries()).sort((a, b) => b[0] - a[0]),
+    }))
+      .filter((r) => matches(r.exercise, this.query()))
+      .sort((a, b) => b.last.at - a.last.at),
+  );
+  readonly modal = signal<Modal>('none');
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('panel');
+  readonly message = signal('');
+  readonly expanded = signal('');
+  readonly suggestions = computed(() => {
+    const recent = [...this.db.stats().records.entries()].sort((a, b) => b[1].last.at - a[1].last.at);
+    return [...new Set([...recent.map(([id]) => id), 'press', 'remo1', 'copa', 'martillo'])].slice(0, 4);
+  });
+  readonly focused = computed(() => {
+    const session = this.session();
+    return (
+      this.expanded() || session?.sets.filter((t) => !t.deleted).at(-1)?.exercise || session?.exercises[0]
+    );
+  });
+  private notification?: number;
+  selected!: Exercise;
+  editing!: Series;
+  draft!: Routine;
+  creating = false;
+  title = '';
+  readonly transfer = signal('');
+  readonly restOptions = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+
+  constructor() {
+    window.setInterval(() => {
+      const now = Date.now();
+      if (this.db.until() && this.db.until() <= now) {
+        if (now - this.db.until() < 5000 && this.active()) {
+          this.toast('Descanso terminado');
+          navigator.vibrate?.([150, 75, 150]);
+        }
+        this.db.setUntil(0);
+      }
+      this.now.set(now);
+    }, 1000);
+  }
+  @HostListener('window:hashchange')
+  routeChanged() {
+    const next = location.hash.slice(1) || 'entrenar';
+    if (this.route() !== next) this.showPage(next);
+  }
+  private showPage(route: string) {
+    this.close();
+    this.route.set(route);
+    this.query.set('');
+    this.expanded.set('');
+    window.scrollTo(0, 0);
+  }
+  go(route: string) {
+    this.showPage(route);
+    location.hash = route;
+  }
+  toast(text: string) {
+    this.message.set(text);
+    window.clearTimeout(this.notification);
+    this.notification = window.setTimeout(() => this.message.set(''), 3000);
+  }
+  show(value: Modal) {
+    this.transfer.set('');
+    this.modal.set(value);
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  close() {
+    this.modal.set('none');
+    this.dialog().nativeElement.close();
+  }
+  cancel(event?: Event) {
+    event?.preventDefault();
+    switch (this.modal()) {
+      case 'deleteSet':
+        this.show('edit');
+        break;
+      case 'deleteRoutine':
+      case 'pickRoutine':
+        this.show('builder');
+        break;
+      default:
+        this.close();
+    }
+  }
+  info(e: Exercise) {
+    this.selected = e;
+    this.show('exercise');
+  }
+  preview(r: Routine) {
+    this.creating = false;
+    this.draft = structuredClone(r);
+    this.show('routine');
+  }
+  newRoutine() {
+    this.creating = true;
+    this.draft = { id: uuid(), updated: 0, deleted: false, name: '', exercises: [], cover: 0 };
+    this.show('builder');
+  }
+  moveUp(index: number) {
+    const ids = this.draft.exercises;
+    [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+  }
+  saveRoutine(deleted = false) {
+    const name = this.draft.name.trim() || 'Rutina';
+    this.db.save({ ...this.draft, name, updated: Date.now(), deleted });
+    this.close();
+    this.toast(deleted ? 'Rutina eliminada' : 'Rutina guardada');
+  }
+  open(s: Session) {
+    this.go('sesion/' + s.id);
+    this.expanded.set(s.sets.filter((t) => !t.deleted).at(-1)?.exercise || s.exercises[0] || '');
+  }
+  start(template?: Routine | Session) {
+    const running = this.active();
+    if (running) {
+      this.open(running);
+      return;
+    }
+    const session = startSession(template?.name, template?.exercises);
+    this.db.save(session);
+    this.db.setUntil(0);
+    this.open(session);
+    navigator.storage?.persist?.().catch(() => {});
+  }
+  private patch(s: Session, changes: Partial<Session>) {
+    this.db.save({ ...s, ...changes, updated: Math.max(s.updated + 1, Date.now()) });
+  }
+  rename(s: Session) {
+    this.title = s.name;
+    this.show('rename');
+  }
+  saveName(s: Session) {
+    if (!this.title.trim()) return;
+    this.patch(s, { name: this.title.trim() });
+    this.close();
+  }
+  addExercise(e: Exercise): void {
+    if (this.modal() === 'pickRoutine') {
+      this.draft.exercises.push(e.id);
+      this.show('builder');
+      return;
+    }
+    const s = this.session() || this.active();
+    if (!s || s.end) {
+      this.start();
+      return this.addExercise(e);
+    }
+    if (!s.exercises.includes(e.id)) this.patch(s, { exercises: [...s.exercises, e.id] });
+    this.close();
+    if (!this.session()) this.open(s);
+    this.expanded.set(e.id);
+    this.scrollToExercise(e.id);
+  }
+  private scrollToExercise(id: string) {
+    window.setTimeout(() => document.getElementById('move-' + id)?.scrollIntoView({ block: 'nearest' }), 60);
+  }
+  toggleExercise(id: string) {
+    if (this.focused() === id) {
+      this.expanded.set('none');
+      return;
+    }
+    this.expanded.set(id);
+    this.scrollToExercise(id);
+  }
+  removeExercise(s: Session, id: string) {
+    const updated = Math.max(s.updated + 1, Date.now());
+    this.patch(s, {
+      exercises: s.exercises.filter((x) => x !== id),
+      sets: s.sets.map((t) => (t.exercise === id ? { ...t, deleted: true, updated } : t)),
+    });
+    this.expanded.set('');
+    this.close();
+  }
+  confirmRemove(id: string) {
+    this.selected = exercises[id];
+    this.show('removeExercise');
+  }
+  record(s: Session, id: string, values: Values) {
+    const at = Math.max(s.start, Date.now(), (s.sets.at(-1)?.at ?? 0) + 1);
+    const set: Series = { id: uuid(), exercise: id, at, updated: at, deleted: false, ...values };
+    this.patch(s, { sets: [...s.sets, set] });
+    this.now.set(at);
+    this.db.setUntil(this.db.rest() ? at + this.db.rest() * 1000 : 0);
+    window.setTimeout(
+      () => document.querySelector('.move-body set-form')?.scrollIntoView({ block: 'nearest' }),
+      60,
+    );
+    const medals = this.db.stats().medals.get(set.id);
+    if (medals) this.toast('PR · ' + medals.join(' · '));
+  }
+  edit(t: Series) {
+    this.editing = t;
+    this.show('edit');
+  }
+  updateSet(s: Session, values?: Values) {
+    const sets = s.sets.map((t) =>
+      t.id === this.editing.id
+        ? { ...t, ...values, updated: Math.max(t.updated + 1, Date.now()), deleted: !values }
+        : t,
+    );
+    this.patch(s, { sets });
+    this.close();
+  }
+  finish(s: Session) {
+    this.patch(s, { end: Math.max(s.start, Date.now(), s.sets.at(-1)?.at ?? 0) });
+    this.db.setUntil(0);
+    this.show('done');
+  }
+  discard(s: Session) {
+    if (!s.end) this.db.setUntil(0);
+    this.patch(s, { deleted: true });
+    this.go(s.end ? 'historial' : 'entrenar');
+    this.toast('Entrenamiento eliminado');
+  }
+  async import(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      await this.db.import(file);
+      this.transfer.set('Copia combinada con el diario.');
+    } catch {
+      this.transfer.set('No se pudo importar. Elige un archivo JSON de Forza válido.');
+    }
+    input.value = '';
+  }
+  async export() {
+    try {
+      await this.db.export();
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError' && (err as { code?: string }).code !== 'CANCELLED') {
+        this.transfer.set('No se pudo exportar la copia.');
+      }
+    }
+  }
+}

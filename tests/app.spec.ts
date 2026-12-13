@@ -1,0 +1,278 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+test.beforeEach(async ({ page }) => {
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', (e) => {
+    throw e;
+  });
+});
+
+test('sesión, RIR, edición, recarga, descanso, historial, récords y sugerencia', async ({ page }) => {
+  const click = (name: string) => button(page, name).click();
+  await page.goto('/');
+  await click('Empezar entrenamiento');
+  await click('Añadir ejercicio');
+  await page.getByRole('dialog').getByText('Press de banca plano', { exact: true }).click();
+  await click('Registrar serie');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel('Peso en kg').fill('12');
+  await page.getByLabel('Repeticiones', { exact: true }).fill('10');
+  await page.getByLabel('RIR', { exact: true }).selectOption({ label: '0' });
+  await click('Registrar serie');
+  await expect(page.locator('.summary')).toContainText('240 kg');
+  await expect(page.getByRole('timer')).toContainText('Descanso');
+  await expect(page.locator('button.set-row')).toContainText(/\d\d:\d\d/);
+  await expect(page.locator('button.set-row span').last()).toHaveText('0');
+  await click('+15 s');
+  await page.reload();
+  await expect(page.locator('.summary')).toContainText('240 kg');
+  await expect(page.getByRole('timer')).toBeVisible();
+  await click('Omitir');
+  await expect(page.getByRole('timer')).toHaveCount(0);
+  await expect(page.getByLabel('Peso en kg')).toHaveValue('12');
+  await click('Registrar serie');
+  await expect(page.locator('.summary')).toContainText('480 kg');
+  await click('Editar serie 2');
+  await page.getByRole('dialog').getByLabel('Peso en kg').fill('13,5');
+  await click('Guardar cambios');
+  await expect(page.locator('.summary')).toContainText('510 kg');
+  await expect(page.getByLabel('Peso en kg')).toHaveValue('13,5');
+  await click('Finalizar');
+  await click('Finalizar y guardar');
+  await click('Volver a inicio');
+  await expect(page.locator('.week')).toContainText('510 kg');
+  await click('Récords');
+  await expect(page.locator('.best')).toContainText('510 kg');
+  await expect(page.locator('.marks')).toContainText('13,5 kg');
+  await expect(page.locator('.marks')).toContainText('18 kg');
+  await expect(page.locator('.marks')).toContainText('510 kg');
+  await expect(page.locator('.rep-row')).toHaveCount(2);
+  await click('Historial');
+  await page.locator('.history>button').click();
+  await expect(page.locator('button.set-row')).toHaveCount(2);
+  await click('Repetir');
+  await expect(page.getByLabel('Peso en kg')).toHaveValue('13,5');
+  await expect(page.getByLabel('Repeticiones', { exact: true })).toHaveValue('10');
+  await expect(page.getByLabel('RIR', { exact: true }).locator('option:checked')).toHaveText('—');
+  await expect(page.locator('button.set-row')).toHaveCount(0);
+});
+
+test('catálogo, filtros y creación de una rutina', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Ejercicios').click();
+  await expect(page.locator('.library button')).toHaveCount(48);
+  await page.getByRole('searchbox').fill('pajaros');
+  await expect(page.locator('.library button')).toHaveCount(1);
+  await page.locator('.library button').click();
+  await expect(page.locator('.detail')).toBeVisible();
+  await button(page, 'Cerrar').click();
+  await button(page, 'Entrenar').click();
+  await button(page, 'Nueva rutina').click();
+  await page.getByLabel('Nombre de la rutina').fill('Miércoles');
+  await button(page, 'Añadir ejercicio').click();
+  await page.getByRole('searchbox').fill('pistol');
+  await page.locator('dialog .choices button').first().click();
+  await button(page, 'Guardar rutina').click();
+  await page.reload();
+  await button(page, 'Iniciar Miércoles').click();
+  await page.getByLabel('Repeticiones', { exact: true }).fill('8');
+  await button(page, 'Registrar serie').click();
+  await expect(page.locator('.summary')).toContainText('1 serie');
+  await expect(page.locator('.summary')).toContainText('0 kg');
+  await button(page, 'Editar serie 1').click();
+  await button(page, 'Eliminar serie').click();
+  await button(page, 'Eliminar serie').click();
+  await expect(page.locator('button.set-row')).toHaveCount(0);
+});
+
+test('la caché funciona sin red, incluidas las fotos', async ({ page, context }) => {
+  await page.goto('/');
+  const files: string[] = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    return (await (await fetch('/ngsw.json')).json()).assetGroups[0].urls;
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const names = await caches.keys();
+          const cache = names.find((n) => n.endsWith(':assets:forza:cache'));
+          if (!cache || !navigator.serviceWorker.controller) return [];
+          return (await (await caches.open(cache)).keys()).map((r) => new URL(r.url).pathname).sort();
+        }),
+      { timeout: 10000 },
+    )
+    .toEqual(files.sort());
+  await context.setOffline(true);
+  await page.reload();
+  await button(page, 'Iniciar Pierna').click();
+  await expect(page.locator('.move img').first()).toHaveJSProperty('complete', true);
+  expect(
+    await page
+      .locator('.move img')
+      .first()
+      .evaluate((el: HTMLImageElement) => el.naturalWidth),
+  ).toBeGreaterThan(400);
+  await page.getByLabel('Peso en kg').fill('16');
+  await page.getByLabel('Repeticiones', { exact: true }).fill('8');
+  await button(page, 'Registrar serie').click();
+  await page.reload();
+  await expect(page.locator('.summary')).toContainText('128 kg');
+});
+
+test('sincroniza dos archivos mediante un directorio real del navegador', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'File System Access de escritorio');
+  // Replace only the interactive chooser. All file operations use Chromium's OPFS.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showDirectoryPicker', {
+      value: async () => {
+        const root = await navigator.storage.getDirectory();
+        return root.getDirectoryHandle('Pesas', { create: true });
+      },
+    });
+  });
+  await page.goto('/');
+  await button(page, 'Sincronización').click();
+  await button(page, 'Elegir carpeta').click();
+  await expect(page.getByRole('dialog')).toContainText('Última sincronización');
+  await button(page, 'Cerrar').click();
+  await button(page, 'Iniciar Empuje').click();
+  await page.getByLabel('Peso en kg').fill('12');
+  await page.getByLabel('Repeticiones', { exact: true }).fill('10');
+  await button(page, 'Registrar serie').click();
+  await expect
+    .poll(async () =>
+      page.evaluate(async () => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pesas');
+        for await (const handle of dir.values()) {
+          if (handle.kind === 'file') {
+            return JSON.parse(await (await handle.getFile()).text()).sessions[0]?.sets?.length || 0;
+          }
+        }
+        return 0;
+      }),
+    )
+    .toBe(1);
+  await page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Pesas');
+    for await (const handle of dir.values()) {
+      if (handle.kind !== 'file') continue;
+      const snapshot = JSON.parse(await (await handle.getFile()).text());
+      const session = snapshot.sessions[0];
+      session.sets.push({ ...session.sets[0], id: crypto.randomUUID(), kg: 15 });
+      const other = await dir.getFileHandle('forza-' + crypto.randomUUID() + '.json', { create: true });
+      const file = await other.createWritable();
+      await file.write(JSON.stringify(snapshot));
+      await file.close();
+      break;
+    }
+  });
+  await page.reload();
+  await expect(page.locator('.summary')).toContainText('540 kg');
+  await button(page, 'Sincronización').click();
+  await button(page, 'Desvincular carpeta').click();
+  await expect(button(page, 'Elegir carpeta')).toBeVisible();
+});
+
+test('la vista se ajusta al ancho disponible', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.routine')).toHaveCount(3);
+  await expect(page.locator('.hero')).toHaveCSS('background-image', /portada.webp/);
+  for (const width of [320, 390, 721, 768, 820, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const result = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('.routine'), (e) => e.getBoundingClientRect());
+      return (
+        document.documentElement.scrollWidth <= innerWidth &&
+        cards.every((c, i) => !i || c.x >= cards[i - 1].right || c.y >= cards[i - 1].bottom)
+      );
+    });
+    expect(result, 'ancho ' + width).toBe(true);
+  }
+});
+
+test('importación manual, fusión idempotente y rechazo de JSON dañado', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Sincronización').click();
+  const file = page.locator('dialog input[type="file"]');
+  const upload = (body: string) =>
+    file.setInputFiles({ name: 'forza-copia.json', mimeType: 'application/json', buffer: Buffer.from(body) });
+  await upload('{"version":2}');
+  await expect(page.getByRole('status')).toContainText('No se pudo importar');
+  const backup = JSON.stringify({
+    version: 1,
+    routines: [],
+    sessions: [
+      {
+        id: 'test',
+        name: 'Viernes',
+        start: 100,
+        end: 500,
+        deleted: false,
+        updated: 500,
+        exercises: ['press'],
+        sets: [
+          { id: 'one', updated: 250, deleted: false, exercise: 'press', at: 250, kg: 10, reps: 10, rir: 2 },
+        ],
+      },
+    ],
+  });
+  await upload(backup);
+  await expect(page.getByRole('status')).toContainText('Copia combinada');
+  await upload(backup);
+  await button(page, 'Cerrar').click();
+  await button(page, 'Historial').click();
+  await expect(page.locator('.history>button')).toHaveCount(1);
+  await expect(page.locator('.history>button')).toContainText('200 kg');
+});
+
+test('la WebView de escritorio usa el puente nativo y omite el service worker', async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    Object.assign(window, {
+      isTauri: true,
+      nativeCalls: calls,
+      __TAURI_INTERNALS__: {
+        async invoke(command: string, args: Record<string, string>) {
+          calls.push(command);
+          switch (command) {
+            case 'folder_status':
+              return null;
+            case 'choose_folder':
+              return 'Forza local';
+            case 'read_snapshots':
+              return {};
+            case 'write_snapshot':
+              if (!/^forza-[a-f0-9-]{36}\.json$/.test(args.name)) throw Error('Archivo incorrecto');
+              return;
+            case 'export_backup':
+              localStorage.setItem('test-backup', args.data);
+              return;
+            case 'forget_folder':
+              return;
+            default:
+              throw Error(command);
+          }
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await button(page, 'Sincronización').click();
+  await button(page, 'Elegir carpeta').click();
+  await expect(page.getByRole('dialog')).toContainText('Última sincronización');
+  await button(page, 'Exportar').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('test-backup')!).version)).toBe(1);
+  await button(page, 'Desvincular carpeta').click();
+  await expect(button(page, 'Elegir carpeta')).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, 'nativeCalls'))).toEqual([
+    'folder_status',
+    'choose_folder',
+    'read_snapshots',
+    'write_snapshot',
+    'export_backup',
+    'forget_folder',
+  ]);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+});

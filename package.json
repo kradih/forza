@@ -1,0 +1,51 @@
+{
+  "name": "forza",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "ng serve",
+    "dev": "ng serve",
+    "build": "ng build",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "ios": "npm run build && cap sync ios",
+    "preview": "python3 -m http.server 4182 --bind 127.0.0.1 --directory dist/forza/browser",
+    "desktop:dev": "tauri dev",
+    "linux": "tauri build --no-bundle && cp src-tauri/target/release/forza dist/forza-linux",
+    "install:omarchy": "npm run linux && bash scripts/install-omarchy.sh",
+    "linux:arch": "tauri build --bundles pacman && cd src-tauri/target/release/bundle/pacman && PKGDEST=\"$(realpath ../../../../../dist)\" makepkg --force --clean",
+    "macos": "tauri build --bundles app --target universal-apple-darwin && ditto src-tauri/target/universal-apple-darwin/release/bundle/macos/Forza.app dist/Forza.app",
+    "test:desktop": "cargo test --release --locked --manifest-path src-tauri/Cargo.toml",
+    "ios:device": "npm run ios && bash scripts/ios-device.sh",
+    "apple": "npm run macos && cap sync ios && bash scripts/ios-device.sh"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.3",
+    "@angular/compiler": "^22.3.3",
+    "@angular/core": "^22.3.3",
+    "@angular/forms": "^22.3.3",
+    "@angular/platform-browser": "^22.3.3",
+    "@angular/service-worker": "^22.3.3",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@lucide/angular": "^1.91.0",
+    "@tauri-apps/api": "^2.13.0",
+    "idb-keyval": "^6.3.0",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.1",
+    "@angular/cli": "^22.3.1",
+    "@angular/compiler-cli": "^22.3.3",
+    "@capacitor/cli": "^9.2.0",
+    "@playwright/test": "^1.66.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0"
+  }
+}

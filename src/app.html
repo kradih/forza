@@ -1,0 +1,662 @@
+@let s = session();
+@let live = active();
+<header class="top">
+  <div class="wrap bar">
+    <button class="brand" (click)="go('entrenar')" aria-label="Forza, inicio">
+      <svg viewBox="0 0 68 53" aria-hidden="true">
+        <path fill="currentColor" d="M20 0H68L63 13H15ZM13 20H53L48 33H8ZM5 40H21L16 53H0Z" /></svg
+      >FORZA
+    </button>
+    <nav aria-label="Principal">
+      @for (n of nav; track n.id) {
+        <button
+          [class.on]="current() === n.id"
+          [attr.aria-current]="current() === n.id ? 'page' : null"
+          (click)="go(n.id)"
+        >
+          <ui-icon [name]="n.icon" />{{ n.label }}
+        </button>
+      }
+    </nav>
+    <div class="utilities">
+      <button
+        class="cloud"
+        (click)="show('sync')"
+        aria-label="Sincronización"
+        [title]="db.folderName() || 'Configurar sincronización'"
+      >
+        <ui-icon [name]="db.syncError() ? 'error' : db.folderName() && db.lastSync() ? 'synced' : 'cloud'" />
+        <span>{{
+          db.syncError()
+            ? 'Revisar'
+            : db.syncing()
+              ? 'Sincronizando'
+              : db.folderName()
+                ? 'Vinculado'
+                : 'En local'
+        }}</span>
+      </button>
+      <button class="icon" aria-label="Ajustes" (click)="show('settings')">
+        <ui-icon name="settings" [size]="22" />
+      </button>
+    </div>
+  </div>
+</header>
+<main class="wrap" [class.compact]="!!s">
+  @if (db.error()) {
+    <p class="danger" role="alert">{{ db.error() }}</p>
+  }
+  @if (!db.ready()) {
+    <p>Abriendo el diario…</p>
+  } @else if (s) {
+    <div class="between">
+      <button class="back" (click)="go(current())">
+        <ui-icon name="back" [size]="18" />{{ s.end ? 'Historial' : 'Entrenar' }}
+      </button>
+      @if (!s.end) {
+        <button class="primary sm" [disabled]="!sets(s).length" (click)="show('finish')">
+          <ui-icon name="check" [size]="18" />Finalizar
+        </button>
+      } @else if (!live) {
+        <button class="secondary sm" (click)="start(s)"><ui-icon name="repeat" [size]="18" />Repetir</button>
+      }
+    </div>
+    <div class="session-title">
+      <button (click)="rename(s)">
+        <h1>{{ s.name }}</h1>
+        <ui-icon name="edit" [size]="18" />
+      </button>
+      <p>{{ date(s.start) }} · {{ clock(s.start) }}{{ s.end ? ' – ' + clock(s.end) : '' }}</p>
+    </div>
+    <div class="summary">
+      <span><ui-icon name="clock" />{{ timer(((s.end || now()) - s.start) / 1000) }}</span>
+      <span
+        ><ui-icon name="layers" />{{ sets(s).length }} {{ sets(s).length === 1 ? 'serie' : 'series' }}</span
+      >
+      <span><ui-icon name="weight" />{{ num(total(sets(s))) }} kg</span>
+    </div>
+    @if (!s.end && remaining()) {
+      <div class="rest" role="timer">
+        <span
+          ><ui-icon name="timer" />Descanso <b>{{ timer(remaining()) }}</b></span
+        >
+        <button (click)="db.setUntil(db.until() + 15000)">+15 s</button>
+        <button (click)="db.setUntil(0)">Omitir</button>
+      </div>
+    }
+    <div class="moves">
+      @for (id of s.exercises; track id) {
+        @let e = ex[id];
+        @let logged = sets(s, id);
+        @let isOpen = focused() === id || s.end;
+        <article class="move" [id]="'move-' + id">
+          <div class="move-head">
+            <button (click)="info(e)" [attr.aria-label]="'Ver ' + e.name">
+              <img [src]="e.image" alt="" />
+            </button>
+            <button class="move-toggle" (click)="s.end ? info(e) : toggleExercise(id)">
+              <span
+                ><b>{{ e.name }}</b
+                ><small
+                  >{{ logged.length }} {{ logged.length === 1 ? 'serie' : 'series' }} ·
+                  {{ total(logged) ? num(total(logged)) + ' kg' : e.group }} · {{ equipment(e) }}</small
+                ></span
+              >
+              <ui-icon [class.flip]="isOpen && !s.end" [name]="s.end ? 'info' : 'down'" />
+            </button>
+          </div>
+          @if (isOpen) {
+            <div class="move-body">
+              @if (logged.length) {
+                <div class="set-row labels">
+                  <span>Serie</span><span>Hora</span><span>Kg{{ e.weights ? ' / manc.' : '' }}</span
+                  ><span>Rep.{{ e.perSide ? ' / lado' : '' }}</span
+                  ><span>RIR</span>
+                </div>
+                @for (t of logged; track t.id; let i = $index) {
+                  <button class="set-row" (click)="edit(t)" [attr.aria-label]="'Editar serie ' + (i + 1)">
+                    <span
+                      >{{ i + 1 }}
+                      @if (db.stats().medals.get(t.id); as pr) {
+                        <ui-icon name="trophy" [size]="14" [title]="'PR · ' + pr.join(', ')" />
+                      }
+                    </span>
+                    <span>{{ clock(t.at) }}</span><b>{{ num(t.kg) }}</b
+                    ><b>{{ t.reps }}</b
+                    ><span>{{ t.rir ?? '—' }}</span
+                    ><ui-icon name="edit" [size]="14" />
+                  </button>
+                }
+              }
+              @if (!s.end) {
+                <set-form
+                  [exercise]="e"
+                  [previous]="db.stats().records.get(id)?.last"
+                  (saved)="record(s, id, $event)"
+                />
+                <div class="between hint">
+                  <small
+                    >{{
+                      e.weights === 2
+                        ? 'Volumen con ambas mancuernas'
+                        : e.weights === 1
+                          ? 'Peso por mancuerna'
+                          : '0 kg si entrenas sin lastre'
+                    }}{{ e.perSide ? ' · Ambos lados' : '' }}</small
+                  >
+                  <button class="icon" aria-label="Quitar ejercicio" (click)="confirmRemove(id)">
+                    <ui-icon name="trash" [size]="17" />
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+    @if (!s.end) {
+      <button
+        class="wide add"
+        [class.primary]="!s.exercises.length"
+        [class.secondary]="s.exercises.length"
+        (click)="show('picker')"
+      >
+        <ui-icon name="plus" />Añadir ejercicio
+      </button>
+      @if (!s.exercises.length) {
+        <div class="starter">
+          <h2>{{ db.stats().records.size ? 'Recientes y sugeridos' : 'Ejercicios con mancuernas' }}</h2>
+          <div class="choices">
+            @for (id of suggestions(); track id) {
+              @let e = ex[id];
+              <button (click)="addExercise(e)">
+                <img [src]="e.image" alt="" />
+                <span
+                  ><b>{{ e.name }}</b
+                  ><small>{{ e.group }} · {{ equipment(e) }}</small></span
+                ><ui-icon name="plus" />
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+    <button class="remove" (click)="show('deleteSession')">
+      <ui-icon name="trash" [size]="16" />{{ s.end ? 'Eliminar entrenamiento' : 'Descartar entrenamiento' }}
+    </button>
+  } @else {
+    @if (live && current() !== 'entrenar') {
+      <button class="ongoing" (click)="open(live)">
+        <ui-icon name="play" [size]="16" />Continuar · {{ live.name }}
+        <b>{{ timer((now() - live.start) / 1000) }}</b>
+      </button>
+    }
+    @switch (current()) {
+      @case ('entrenar') {
+        <section class="hero">
+          <div class="eyebrow"><ui-icon name="calendar" [size]="17" />{{ todayLabel() }}</div>
+          <h1>{{ live ? live.name : 'Entrenamiento libre' }}</h1>
+          @if (live) {
+            <button class="primary" (click)="open(live)">
+              <ui-icon name="play" [size]="18" />Continuar · {{ timer((now() - live.start) / 1000) }}
+            </button>
+          } @else {
+            <button class="primary" (click)="start()">
+              <ui-icon name="plus" [size]="22" />Empezar entrenamiento
+            </button>
+          }
+        </section>
+        <section class="home-block">
+          <div class="between section-title">
+            <h2>Mis rutinas</h2>
+            <button class="link" (click)="newRoutine()">
+              <ui-icon name="plus" [size]="18" />Nueva rutina
+            </button>
+          </div>
+          <div class="routines">
+            @for (r of db.routines(); track r.id) {
+              <article class="routine">
+                <img [src]="'images/rutinas-' + r.cover + '.webp'" alt="" />
+                <button class="cover" (click)="preview(r)">
+                  <span
+                    ><strong>{{ r.name }}</strong
+                    ><small
+                      ><ui-icon name="layers" [size]="15" />{{ r.exercises.length }}
+                      {{ r.exercises.length === 1 ? 'ejercicio' : 'ejercicios' }}</small
+                    ></span
+                  >
+                </button>
+                <button
+                  class="play"
+                  [attr.aria-label]="'Iniciar ' + r.name"
+                  (click)="live ? preview(r) : start(r)"
+                >
+                  <ui-icon [name]="live ? 'right' : 'play'" [size]="18" />
+                </button>
+              </article>
+            } @empty {
+              <button class="secondary wide" (click)="newRoutine()">Crea tu primera rutina</button>
+            }
+          </div>
+        </section>
+        <section class="home-block">
+          @let w = week();
+          <div class="between section-title">
+            <h2>
+              {{ offset() === 0 ? 'Esta semana' : offset() === -1 ? 'Semana pasada' : 'Resumen semanal' }}
+            </h2>
+            <div class="period">
+              <button class="icon" aria-label="Semana anterior" (click)="offset.set(offset() - 1)">
+                <ui-icon name="left" [size]="18" />
+              </button>
+              <span>{{ w.days[0].short }} – {{ w.days[6].short }}</span>
+              <button
+                class="icon"
+                aria-label="Semana siguiente"
+                [disabled]="!offset()"
+                (click)="offset.set(offset() + 1)"
+              >
+                <ui-icon name="right" [size]="18" />
+              </button>
+            </div>
+          </div>
+          <div class="week">
+            <div class="days">
+              @for (d of w.days; track d.key) {
+                <button
+                  [disabled]="!d.sessions.length"
+                  [class.done]="d.sessions.length"
+                  [class.today]="today() === d.key"
+                  (click)="d.sessions.length === 1 ? open(d.sessions[0]) : go('historial')"
+                  [title]="d.short + ' · ' + d.sessions.length + ' sesiones'"
+                >
+                  {{ d.name }}<span>{{ d.number }}</span>
+                </button>
+              }
+            </div>
+            <div class="metric">
+              <label><ui-icon name="dumbbell" [size]="17" />Sesiones</label><b>{{ w.sessions }}</b>
+            </div>
+            <div class="metric">
+              <label><ui-icon name="layers" [size]="17" />Series</label><b>{{ w.sets }}</b>
+            </div>
+            <div class="metric">
+              <label><ui-icon name="weight" [size]="17" />Volumen</label
+              ><b>{{ num(w.volume) }} <em>kg</em></b>
+            </div>
+          </div>
+        </section>
+      }
+      @case ('ejercicios') {
+        <div class="page-title">
+          <h1>Ejercicios</h1>
+          <p>{{ count }} ejercicios</p>
+        </div>
+        <exercise-list (chosen)="info($event)" />
+      }
+      @case ('historial') {
+        <div class="page-title"><h1>Historial</h1></div>
+        <div class="history">
+          @for (item of db.sessions(); track item.id) {
+            <button (click)="open(item)">
+              <span class="history-icon"><ui-icon name="calendar" [size]="24" /></span>
+              <span
+                ><small
+                  >{{ date(item.start) }} · {{ clock(item.start) }}{{ item.end ? '' : ' · En curso' }}</small
+                >
+                <b>{{ item.name }}</b>
+                <small
+                  >{{ item.exercises.length }} ejercicios · {{ sets(item).length }} series ·
+                  {{ num(total(sets(item))) }} kg</small
+                >
+              </span>
+              <span class="duration">{{ timer(((item.end || now()) - item.start) / 1000) }}</span><ui-icon
+                name="right"
+              />
+            </button>
+          } @empty {
+            <div class="empty">
+              <ui-icon name="history" [size]="42" />
+              <h2>Aún no hay entrenamientos</h2>
+              <p>Aquí podrás consultar cada serie y repetir una sesión.</p>
+              <button class="primary" (click)="start()"><ui-icon name="plus" />Empezar entrenamiento</button>
+            </div>
+          }
+        </div>
+      }
+      @case ('records') {
+        <div class="page-title">
+          <h1>Récords personales</h1>
+          <button class="icon" aria-label="Cómo se calculan" (click)="show('prInfo')">
+            <ui-icon name="info" />
+          </button>
+        </div>
+        @if (db.stats().records.size) {
+          @if (bestSession(); as best) {
+            <button class="best" (click)="open(best.session)">
+              <ui-icon name="trophy" [size]="26" />
+              <span
+                >Mayor volumen en una sesión<small
+                  >{{ best.session.name }} · {{ date(best.session.start) }}</small
+                ></span
+              >
+              <strong>{{ num(best.volume) }} kg</strong><ui-icon name="right" [size]="17" />
+            </button>
+          }
+          <div class="search">
+            <ui-icon name="search" /><input
+              type="search"
+              placeholder="Buscar ejercicio…"
+              aria-label="Buscar récord"
+              [(ngModel)]="query"
+            />
+          </div>
+          <div class="records">
+            @for (r of records(); track r.exercise.id) {
+              <article>
+                <button class="record-head" (click)="info(r.exercise)">
+                  <img [src]="r.exercise.image" alt="" /><b>{{ r.exercise.name }}</b
+                  ><ui-icon name="trophy" />
+                </button>
+                <div class="marks">
+                  @for (
+                    m of [
+                      { title: r.exercise.weights ? 'Peso máximo' : 'Lastre máximo', mark: r.kg },
+                      { title: '1RM estimada', mark: r.max },
+                      { title: 'Volumen / sesión', mark: r.volume },
+                    ];
+                    track m.title
+                  ) {
+                    <button [disabled]="!m.mark" (click)="go('sesion/' + m.mark?.session)">
+                      <small>{{ m.title }}</small><b>{{ m.mark ? num(m.mark.value) + ' kg' : '—' }}</b
+                      ><small>{{ m.mark ? date(m.mark.at) : '' }}</small>
+                    </button>
+                  }
+                </div>
+                <p>Repeticiones por peso</p>
+                @for (weight of r.weights; track weight[0]) {
+                  <button class="rep-row" (click)="go('sesion/' + weight[1].session)">
+                    <b>{{ num(weight[0]) }} kg × {{ weight[1].value }} rep.</b
+                    ><small>{{ date(weight[1].at) }}</small
+                    ><ui-icon name="right" [size]="16" />
+                  </button>
+                }
+              </article>
+            } @empty {
+              <p class="empty">No hay marcas con ese nombre.</p>
+            }
+          </div>
+        } @else {
+          <div class="empty">
+            <ui-icon name="trophy" [size]="42" />
+            <h2>Tu primera marca empieza con una serie</h2>
+            <p>Verás tus mejores pesos, repeticiones, volúmenes y 1RM estimadas.</p>
+            <button class="primary" (click)="start()">
+              {{ live ? 'Continuar' : 'Empezar' }} entrenamiento
+            </button>
+          </div>
+        }
+      }
+    }
+  }
+</main>
+@if (message()) {
+  <div class="toast" role="status">{{ message() }}</div>
+}
+<dialog
+  #panel
+  (cancel)="cancel($event)"
+  (click)="$event.target === panel ? cancel() : null"
+  aria-labelledby="modal-heading"
+>
+  <div class="panel">
+    <button class="icon close" aria-label="Cerrar" (click)="cancel()"><ui-icon name="x" /></button>
+    @switch (modal()) {
+      @case ('settings') {
+        <h2 id="modal-heading">Ajustes</h2>
+        <label class="between"
+          >Descanso entre series
+          <select
+            aria-label="Descanso entre series"
+            [ngModel]="db.rest()"
+            (ngModelChange)="db.setRest($event)"
+          >
+            @for (sec of restOptions; track sec) {
+              <option [ngValue]="sec">{{ sec ? timer(sec) : 'Desactivado' }}</option>
+            }
+          </select>
+        </label>
+        <p>El descanso empieza al registrar cada serie. Puedes alargarlo u omitirlo en la sesión.</p>
+        <button class="option" (click)="show('sync')">
+          <ui-icon name="cloud" />Sincronización y copias<ui-icon name="right" />
+        </button>
+        <button class="option" (click)="show('prInfo')">
+          <ui-icon name="trophy" />Cálculos y récords<ui-icon name="right" />
+        </button>
+      }
+      @case ('sync') {
+        <h2 id="modal-heading">Sincronización</h2>
+        @if (db.supported) {
+          @if (db.folderName()) {
+            <h3><ui-icon name="folder" />{{ db.folderName() }}</h3>
+            <p>
+              {{
+                db.lastSync()
+                  ? 'Última sincronización a las ' + clock(db.lastSync())
+                  : 'Pendiente de sincronizar'
+              }}
+            </p>
+            <button class="primary wide" (click)="db.sync(true)" [disabled]="db.syncing()">
+              <ui-icon name="refresh" />{{ db.syncing() ? 'Sincronizando…' : 'Sincronizar ahora' }}
+            </button>
+            <button class="secondary wide" (click)="db.disconnect()" [disabled]="db.syncing()">
+              Desvincular carpeta
+            </button>
+            <p>Desvincular conserva los archivos y el diario local.</p>
+          } @else {
+            <p>
+              Elige una carpeta privada que tu servicio de nube sincronice en todos tus dispositivos. Forza
+              combinará los datos y guardará un JSON por dispositivo.
+            </p>
+            <button class="primary wide" (click)="db.connect()">
+              <ui-icon name="folder" />Elegir carpeta
+            </button>
+          }
+          @if (db.syncError()) {
+            <p role="alert" class="danger">{{ db.syncError() }}</p>
+          }
+        } @else {
+          <p>
+            Este navegador solo permite copias manuales. Para sincronizar una carpeta usa las aplicaciones de
+            Forza o abre la web en Chrome o Chromium de escritorio.
+          </p>
+        }
+        <h3>Copias de seguridad</h3>
+        <p>Importar combina las sesiones y rutinas de la copia con las de este dispositivo.</p>
+        <div class="actions">
+          <button class="secondary" (click)="export()"><ui-icon name="download" />Exportar</button>
+          <button class="secondary" (click)="file.click()"><ui-icon name="upload" />Importar</button>
+        </div>
+        <input hidden #file type="file" accept=".json,application/json" (change)="import(file)" />
+        @if (transfer()) {
+          <p role="status">{{ transfer() }}</p>
+        }
+      }
+      @case ('prInfo') {
+        <h2 id="modal-heading">Cálculos y récords</h2>
+        <p>
+          <b>Peso y repeticiones.</b> El peso se registra por mancuerna. Guardamos el máximo de cada ejercicio
+          y las mejores repeticiones para cada carga.
+        </p>
+        <p>
+          <b>Volumen.</b> Sumamos los kilos movidos en cada serie del ejercicio. Dos mancuernas de 12 kg × 10
+          repeticiones suman 240 kg. Cuando anotas repeticiones por lado, contamos ambos lados.
+        </p>
+        <p>
+          <b>1RM estimada.</b> Con 2 a 10 repeticiones usamos la fórmula de Epley, peso × (1 + repeticiones /
+          30). Con una repetición usamos el peso real. En ejercicios de peso corporal solo sumamos el lastre y
+          omitimos la 1RM.
+        </p>
+        <p>
+          <b>RIR.</b> Anota cuántas repeticiones más crees que podrías haber hecho. Si llegaste al límite,
+          elige 0. Este dato es opcional y no modifica los cálculos.
+        </p>
+        <p>Un trofeo señala la primera marca o una mejora en el momento de registrar la serie.</p>
+      }
+      @case ('exercise') {
+        <h2 id="modal-heading">{{ selected.name }}</h2>
+        <img class="detail" [src]="selected.image" [alt]="selected.name" />
+        <h3>{{ selected.group }} · {{ equipment(selected) }}</h3>
+        <p>{{ selected.cue }}</p>
+        @if (selected.perSide) {
+          <p>Registra las repeticiones de un lado. El volumen incluye los dos.</p>
+        }
+        @if (!s?.end) {
+          @if (s?.exercises?.includes(selected.id)) {
+            <button class="secondary wide" (click)="close()">Volver a la sesión</button>
+          } @else {
+            <button class="primary wide" (click)="addExercise(selected)">
+              <ui-icon name="plus" />{{ live ? 'Añadir al entrenamiento' : 'Empezar con este ejercicio' }}
+            </button>
+          }
+        }
+      }
+      @case ('picker') {
+        <h2 id="modal-heading">Añadir ejercicio</h2>
+        <exercise-list [picker]="true" [used]="s?.exercises || []" (chosen)="addExercise($event)" />
+      }
+      @case ('pickRoutine') {
+        <h2 id="modal-heading">Añadir a la rutina</h2>
+        <exercise-list [picker]="true" [used]="draft.exercises" (chosen)="addExercise($event)" />
+      }
+      @case ('routine') {
+        <h2 id="modal-heading">{{ draft.name }}</h2>
+        @for (id of draft.exercises; track id) {
+          <div class="mini"><img [src]="ex[id].image" alt="" />{{ ex[id].name }}</div>
+        }
+        <div class="actions">
+          <button class="secondary" (click)="show('builder')">
+            <ui-icon name="edit" [size]="17" />Editar
+          </button>
+          <button class="primary" (click)="start(draft)">
+            {{ live ? 'Ir a sesión activa' : 'Empezar' }}
+          </button>
+        </div>
+        @if (live) {
+          <p>Finaliza el entrenamiento en curso para empezar otra rutina.</p>
+        }
+      }
+      @case ('builder') {
+        <h2 id="modal-heading">{{ creating ? 'Nueva rutina' : 'Editar rutina' }}</h2>
+        <input
+          class="text"
+          placeholder="Nombre de la rutina"
+          aria-label="Nombre de la rutina"
+          [(ngModel)]="draft.name"
+          maxlength="60"
+        />
+        <div class="covers">
+          @for (i of [0, 1, 2]; track i) {
+            <button
+              [attr.aria-label]="'Portada ' + (i + 1)"
+              [class.chosen]="i === draft.cover"
+              (click)="draft.cover = i"
+            >
+              <img [src]="'images/rutinas-' + i + '.webp'" alt="" />
+            </button>
+          }
+        </div>
+        @for (id of draft.exercises; track id; let i = $index) {
+          <div class="mini">
+            <img [src]="ex[id].image" alt="" /><span>{{ ex[id].name }}</span>
+            <button class="icon" [disabled]="i === 0" (click)="moveUp(i)" aria-label="Subir">
+              <ui-icon name="up" [size]="16" />
+            </button>
+            <button class="icon" (click)="draft.exercises.splice(i, 1)" aria-label="Quitar">
+              <ui-icon name="x" [size]="16" />
+            </button>
+          </div>
+        }
+        <button class="secondary wide" (click)="show('pickRoutine')">
+          <ui-icon name="plus" />Añadir ejercicio
+        </button>
+        <button
+          class="primary wide"
+          [disabled]="!draft.exercises.length || !draft.name.trim()"
+          (click)="saveRoutine()"
+        >
+          Guardar rutina
+        </button>
+        @if (!creating) {
+          <button class="remove" (click)="show('deleteRoutine')">Eliminar rutina</button>
+        }
+      }
+      @case ('rename') {
+        <h2 id="modal-heading">Nombre del entrenamiento</h2>
+        <input
+          class="text"
+          maxlength="80"
+          aria-label="Nombre del entrenamiento"
+          [(ngModel)]="title"
+          (keyup.enter)="s && saveName(s)"
+        />
+        <button class="wide primary" [disabled]="!title.trim()" (click)="s && saveName(s)">Guardar</button>
+      }
+      @case ('edit') {
+        <h2 id="modal-heading">Editar serie</h2>
+        <p>{{ ex[editing.exercise].name }} · {{ clock(editing.at) }}</p>
+        @if (db.stats().medals.get(editing.id); as pr) {
+          <p class="pr">PR · {{ pr.join(' · ') }}</p>
+        }
+        <set-form
+          [exercise]="ex[editing.exercise]"
+          [previous]="editing"
+          [edit]="true"
+          (saved)="s && updateSet(s, $event)"
+        />
+        <button class="remove" (click)="show('deleteSet')">Eliminar serie</button>
+      }
+      @case ('deleteSet') {
+        <h2 id="modal-heading">¿Eliminar esta serie?</h2>
+        <p>{{ num(editing.kg) }} kg × {{ editing.reps }} rep. · {{ clock(editing.at) }}</p>
+        <button class="wide destructive" (click)="s && updateSet(s)">Eliminar serie</button>
+      }
+      @case ('removeExercise') {
+        <h2 id="modal-heading">¿Quitar {{ selected.name }}?</h2>
+        <p>Se quitarán también sus series de este entrenamiento.</p>
+        <button class="wide destructive" (click)="s && removeExercise(s, selected.id)">
+          Quitar ejercicio
+        </button>
+      }
+      @case ('deleteSession') {
+        <h2 id="modal-heading">¿Eliminar el entrenamiento?</h2>
+        <p>Se eliminarán todas sus series y se actualizarán tus récords.</p>
+        <button class="wide destructive" (click)="s && discard(s)">Eliminar entrenamiento</button>
+      }
+      @case ('deleteRoutine') {
+        <h2 id="modal-heading">¿Eliminar esta rutina?</h2>
+        <p>Tus entrenamientos seguirán en el historial.</p>
+        <button class="wide destructive" (click)="saveRoutine(true)">Eliminar rutina</button>
+      }
+      @case ('finish') {
+        <h2 id="modal-heading">¿Finalizar el entrenamiento?</h2>
+        @if (s) {
+          <p>{{ s.name }} · {{ sets(s).length }} series · {{ num(total(sets(s))) }} kg</p>
+          <button class="primary wide" (click)="finish(s)">Finalizar y guardar</button>
+          <button class="secondary wide" (click)="close()">Seguir entrenando</button>
+        }
+      }
+      @case ('done') {
+        <h2 id="modal-heading">Entrenamiento guardado</h2>
+        @if (s) {
+          <p>
+            {{ s.name }} · {{ timer(((s.end || now()) - s.start) / 1000) }} · {{ sets(s).length }} series ·
+            {{ num(total(sets(s))) }} kg
+          </p>
+        }
+        <button class="primary wide" (click)="go('entrenar')">Volver a inicio</button>
+        <button class="secondary wide" (click)="close()">Ver entrenamiento</button>
+      }
+    }
+  </div>
+</dialog>

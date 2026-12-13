@@ -16,6 +16,43 @@ const setSchema = z.object({
   reps: z.int().min(1).max(9999),
   rir: z.int().min(0).max(10).nullable(),
 });
+export const bodyAreas = [
+  'head',
+  'neck',
+  'shoulder',
+  'chest',
+  'upperBack',
+  'lowerBack',
+  'abs',
+  'arm',
+  'elbow',
+  'forearm',
+  'wrist',
+  'hand',
+  'hip',
+  'glutes',
+  'groin',
+  'thigh',
+  'knee',
+  'shin',
+  'calf',
+  'ankle',
+  'foot',
+  'other',
+] as const;
+export const sides = ['leftSide', 'rightSide', 'both'] as const;
+const notes = z.string().trim().max(300);
+const painSchema = z.object({
+  ...meta,
+  at: time,
+  session: identifier.nullable(),
+  area: z.enum(bodyAreas),
+  side: z.enum(sides).nullable(),
+  score: z.int().min(0).max(10),
+  injury: z.boolean(),
+  notes,
+});
+export type PainEntry = z.infer<typeof painSchema>;
 const template = {
   ...meta,
   name: z.string().trim().min(1).max(80),
@@ -27,6 +64,8 @@ const sessionSchema = z
     ...template,
     start: time,
     end: time.nullable(),
+    effort: z.int().min(1).max(10).nullable().optional(),
+    feeling: notes.optional(),
     sets: z.array(setSchema),
   })
   .refine(
@@ -39,6 +78,7 @@ export const backupSchema = z.object({
   version: z.literal(1),
   sessions: z.array(sessionSchema),
   routines: z.array(routineSchema),
+  pain: z.array(painSchema).default([]),
 });
 export type Backup = z.infer<typeof backupSchema>;
 export type Session = z.infer<typeof sessionSchema>;
@@ -58,6 +98,7 @@ export function empty(): Backup {
   return {
     version: 1,
     sessions: [],
+    pain: [],
     routines: [
       {
         id: 'push',
@@ -121,7 +162,13 @@ export function merge(a: Backup, b: Backup): Backup {
     const last = sets.at(-1)?.at ?? header.start;
     return { ...header, exercises: [...ids], end: header.end === null ? null : Math.max(header.end, last) };
   });
-  return { version: 1, sessions, routines: union(a.routines, b.routines) };
+  // IndexedDB can still contain a pre-feedback version 1 backup during an update.
+  return {
+    version: 1,
+    sessions,
+    routines: union(a.routines, b.routines),
+    pain: union(a.pain ?? [], b.pain ?? []),
+  };
 }
 
 export const byTime = (a: Series, b: Series) => a.at - b.at || a.id.localeCompare(b.id);

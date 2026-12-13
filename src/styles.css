@@ -1554,3 +1554,180 @@ dialog::backdrop {
     display: none;
   }
 }
+
+/* Workout feedback */
+.pain-shortcut {
+  color: #ff9578;
+  font-size: 13px;
+  min-height: 40px;
+  gap: 6px;
+}
+.feedback,
+.pain-entry {
+  width: 100%;
+  padding: 14px 0;
+  text-align: left;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  gap: 14px;
+}
+.feedback ui-icon,
+.pain-entry ui-icon {
+  margin-left: auto;
+  color: var(--muted);
+}
+.pain-heading {
+  margin-top: 20px;
+}
+.pain-entry b,
+.pain-entry small,
+.user-notes {
+  display: block;
+}
+.pain-entry small,
+.user-notes {
+  margin-top: 4px;
+}
+.pain-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  background: #ff829616;
+  color: #ff9dad;
+  font-size: 19px;
+  font-weight: 650;
+  min-width: 62px;
+  padding: 8px;
+  border-radius: 10px;
+}
+.pain-value small {
+  color: inherit;
+  font-size: 12px;
+}
+.user-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 400;
+  color: #d5d5da;
+}
+.body-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.body-fields select {
+  width: 100%;
+  margin-top: 6px;
+}
+.injury-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+}
+.injury-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--orange);
+}
+.notes {
+  border-radius: 11px;
+  padding: 12px;
+  margin-top: 14px;
+  min-height: 68px;
+  resize: vertical;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  display: block;
+}
+.rating {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 5px;
+}
+.rating button {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 650;
+  background: #303036;
+  height: 43px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.rating button[aria-pressed='true'] {
+  color: #151518;
+  background: var(--accent);
+}
+.rating button:hover {
+  outline: 1px solid var(--accent);
+}
+@media (min-width: 721px) {
+  nav {
+    gap: clamp(8px, calc(8vw - 56px), 30px);
+  }
+}
+@media (min-width: 721px) and (max-width: 940px) {
+  nav button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .pain-shortcut span {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 805px) {
+  nav button ui-icon {
+    display: none;
+  }
+}
+@media (max-width: 450px) {
+  .cloud span,
+  .cloud:after {
+    display: none;
+  }
+  .cloud {
+    width: 32px;
+  }
+  .rating {
+    gap: 3px;
+  }
+  .rating button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 375px) {
+  .rating {
+    gap: 2px;
+  }
+  nav button {
+    font-size: 10px;
+  }
+  .body-fields select {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}
+.custom-rest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+  align-items: end;
+}
+.custom-rest label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.custom-rest input {
+  margin-top: 5px;
+  font-size: 16px;
+  padding: 0 10px;
+}
+.custom-rest button {
+  padding: 0 6px;
+  font-size: 14px;
+}
+.panel label.between select {
+  flex-shrink: 0;
+}

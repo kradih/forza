@@ -3,7 +3,17 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { get, update } from 'idb-keyval';
 import { I18n } from './i18n';
 import { Folder, FolderError, folderSupported } from './folder';
-import { uuid, backupSchema, compute, empty, merge, type Backup, type Session, type Routine } from './model';
+import {
+  uuid,
+  backupSchema,
+  compute,
+  empty,
+  merge,
+  type Backup,
+  type PainEntry,
+  type Session,
+  type Routine,
+} from './model';
 
 @Injectable({ providedIn: 'root' })
 export class Journal {
@@ -40,6 +50,11 @@ export class Journal {
     this.data()
       .sessions.filter((s) => !s.deleted)
       .sort((a, b) => b.start - a.start),
+  );
+  readonly pain = computed(() =>
+    this.data()
+      .pain.filter((p) => !p.deleted)
+      .sort((a, b) => b.at - a.at),
   );
   readonly stats = computed(() => compute(this.sessions()));
   readonly rest = signal(90);
@@ -124,9 +139,10 @@ export class Journal {
     this.data.set(combined);
     return true;
   }
-  save(item: Session | Routine) {
-    const patch: Backup = { version: 1, sessions: [], routines: [] };
+  save(item: Session | Routine | PainEntry) {
+    const patch: Backup = { version: 1, sessions: [], routines: [], pain: [] };
     if ('sets' in item) patch.sessions.push(item);
+    else if ('score' in item) patch.pain.push(item);
     else patch.routines.push(item);
     if (this.combine(patch)) this.changed(patch);
   }

@@ -14,6 +14,7 @@
     "desktop:dev": "tauri dev",
     "linux": "tauri build --no-bundle && cp src-tauri/target/release/forza dist/forza-linux",
     "install:omarchy": "npm run linux && bash scripts/install-omarchy.sh",
+    "linux:archive": "bash scripts/package-linux.sh",
     "linux:arch": "tauri build --bundles pacman && cd src-tauri/target/release/bundle/pacman && PKGDEST=\"$(realpath ../../../../../dist)\" makepkg --force --clean",
     "macos": "tauri build --bundles app --target universal-apple-darwin && ditto src-tauri/target/universal-apple-darwin/release/bundle/macos/Forza.app dist/Forza.app",
     "test:desktop": "cargo test --release --locked --manifest-path src-tauri/Cargo.toml",

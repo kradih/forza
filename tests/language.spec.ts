@@ -90,3 +90,35 @@ test('Exercise search keeps the current filter and matches both languages', asyn
   await expect(page.locator('.library button')).toHaveCount(1);
   await expect(page.locator('.library button')).toContainText('Aperturas inversas');
 });
+
+test('Custom rest persists and applies from the next set without resetting a running timer', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await button(page, 'Settings').click();
+  const rest = page.getByLabel('Rest between sets');
+  await expect(rest.locator('option:checked')).toHaveText('01:30');
+  await rest.selectOption({ label: 'Custom' });
+  await page.getByLabel('Minutes').fill('2');
+  await page.getByLabel('Seconds').fill('65');
+  await expect(button(page, 'Save time')).toBeDisabled();
+  await page.getByLabel('Seconds').fill('15');
+  await button(page, 'Save time').click();
+  await expect(page.getByRole('dialog')).toContainText('02:15');
+  await page.reload();
+  await button(page, 'Settings').click();
+  await expect(page.getByLabel('Minutes')).toHaveValue('2');
+  await expect(page.getByLabel('Seconds')).toHaveValue('15');
+  await button(page, 'Close').click();
+  await button(page, 'Start Push').click();
+  await page.getByLabel('Weight in kg').fill('10');
+  await page.getByLabel('Repetitions', { exact: true }).fill('8');
+  await button(page, 'Log set').click();
+  await expect(page.getByRole('timer')).toContainText(/02:1[0-5]/);
+  await button(page, 'Settings').click();
+  await rest.selectOption({ label: 'Off' });
+  await button(page, 'Close').click();
+  await expect(page.getByRole('timer')).toContainText('02:');
+  await button(page, 'Log set').click();
+  await expect(page.getByRole('timer')).toHaveCount(0);
+});

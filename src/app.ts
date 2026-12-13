@@ -1,10 +1,15 @@
 import { Component, computed, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RatingScale, PainList } from './feedback';
+import { Statistics } from './statistics';
 import { I18n } from './i18n';
 import { Journal } from './journal';
 import { catalog, exercises, equipment, matches, type Exercise } from './catalog';
 import {
   uuid,
+  bodyAreas,
+  sides,
+  type PainEntry,
   day,
   nameKey,
   type Medal,
@@ -27,6 +32,8 @@ type Modal =
   | 'pickRoutine'
   | 'edit'
   | 'deleteSet'
+  | 'pain'
+  | 'deletePain'
   | 'finish'
   | 'deleteSession'
   | 'deleteRoutine'
@@ -39,7 +46,7 @@ type Modal =
 
 @Component({
   selector: 'forza-app',
-  imports: [FormsModule, ExerciseList, Icon, SetForm],
+  imports: [FormsModule, ExerciseList, Icon, SetForm, RatingScale, PainList, Statistics],
   templateUrl: './app.html',
 })
 export class App {
@@ -58,6 +65,7 @@ export class App {
     { id: 'entrenar', icon: 'dumbbell', label: 'train' },
     { id: 'historial', icon: 'history', label: 'history' },
     { id: 'ejercicios', icon: 'grid', label: 'exercises' },
+    { id: 'stats', icon: 'chart', label: 'stats' },
     { id: 'records', icon: 'trophy', label: 'records' },
   ] as const;
   readonly route = signal(location.hash.slice(1) || 'entrenar');
@@ -141,7 +149,17 @@ export class App {
   draft!: Routine;
   creating = false;
   title = '';
+  readonly bodyAreas = bodyAreas;
+  readonly sides = sides;
+  readonly sessionPain = computed(() => this.db.pain().filter((p) => p.session === this.session()?.id));
+  effort: number | null = null;
+  feeling = '';
+  painDraft!: Omit<PainEntry, 'area' | 'score'> & { area: PainEntry['area'] | null; score: number | null };
+  private returnToFinish = false;
   readonly transfer = signal('');
+  customRest = false;
+  minutes: number | null = 0;
+  seconds: number | null = 0;
   readonly restOptions = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
   constructor() {
@@ -178,7 +196,32 @@ export class App {
     window.clearTimeout(this.notification);
     this.notification = window.setTimeout(() => this.message.set(''), 3000);
   }
+  chooseRest(value: number | 'custom') {
+    this.customRest = value === 'custom';
+    if (value !== 'custom') this.db.setRest(value);
+    this.minutes = Math.floor(this.db.rest() / 60);
+    this.seconds = this.db.rest() % 60;
+  }
+  get customSeconds() {
+    const { minutes, seconds } = this;
+    if (
+      minutes === null ||
+      seconds === null ||
+      !Number.isInteger(minutes) ||
+      !Number.isInteger(seconds) ||
+      minutes < 0 ||
+      minutes > 59 ||
+      seconds < 0 ||
+      seconds > 59
+    )
+      return 0;
+    return minutes * 60 + seconds;
+  }
   show(value: Modal) {
+    if (value === 'settings') {
+      this.customRest = !this.restOptions.includes(this.db.rest());
+      if (this.customRest) this.chooseRest('custom');
+    }
     this.transfer.set('');
     this.modal.set(value);
     const dialog = this.dialog().nativeElement;
@@ -192,6 +235,12 @@ export class App {
   cancel(event?: Event) {
     event?.preventDefault();
     switch (this.modal()) {
+      case 'deletePain':
+        this.show('pain');
+        break;
+      case 'pain':
+        this.closePain();
+        break;
       case 'deleteSet':
         this.show('edit');
         break;
@@ -337,8 +386,57 @@ export class App {
     this.patch(s, { sets });
     this.close();
   }
+  review(s: Session) {
+    this.effort = s.effort ?? null;
+    this.feeling = s.feeling ?? '';
+    this.show('finish');
+  }
+  openPain(entry?: PainEntry) {
+    this.returnToFinish = this.modal() === 'finish';
+    this.painDraft = entry
+      ? { ...entry }
+      : {
+          id: uuid(),
+          at: Date.now(),
+          updated: 0,
+          deleted: false,
+          session: (this.returnToFinish ? this.session() : this.active())?.id ?? null,
+          area: null,
+          side: null,
+          score: null,
+          injury: false,
+          notes: '',
+        };
+    this.show('pain');
+  }
+  private closePain() {
+    if (this.returnToFinish) this.show('finish');
+    else this.close();
+  }
+  savePain(deleted = false) {
+    const { area, score, notes, updated } = this.painDraft;
+    if (!area || score === null) return;
+    this.db.save({
+      ...this.painDraft,
+      area,
+      score,
+      deleted,
+      notes: deleted ? '' : notes.trim(),
+      updated: Math.max(Date.now(), updated + 1),
+    });
+    this.closePain();
+    if (!this.returnToFinish) this.toast(deleted ? this.i18n.text().painDeleted : this.i18n.text().painSaved);
+  }
   finish(s: Session) {
-    this.patch(s, { end: Math.max(s.start, Date.now(), s.sets.at(-1)?.at ?? 0) });
+    this.patch(s, {
+      effort: this.effort,
+      feeling: this.feeling.trim(),
+      end: s.end ?? Math.max(s.start, Date.now(), s.sets.at(-1)?.at ?? 0),
+    });
+    if (s.end) {
+      this.close();
+      return;
+    }
     this.db.setUntil(0);
     this.show('done');
   }

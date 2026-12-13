@@ -7,3 +7,6 @@ playwright-report/
 *.tsbuildinfo
 src-tauri/target/
 src-tauri/gen/
+.env
+.env.*
+forza-*.json

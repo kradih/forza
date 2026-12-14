@@ -103,3 +103,73 @@ test('Progress groups local days, weeks and months, excluding missing ratings an
   assert.equal(new Date(months.start).getDate(), 1);
   assert.equal(progress(sessions, entries, 'months6', today, -1).sessions, 1);
 });
+
+test('Exercise trends count only matching completed sets and keep the original units', () => {
+  const previous = new Date(2026, 2, 24, 14).getTime();
+  function workout(at: number, exercise: string, kg: number, reps: number) {
+    return {
+      ...startSession('Test', ['press', 'remo1', 'plancha-lateral'], at),
+      end: at,
+      effort: 8,
+      sets: [{ id: 'one', at, updated: at, deleted: false, exercise, kg, reps, rir: null }],
+    };
+  }
+  const mixed = workout(today, 'remo1', 12, 10);
+  const row = mixed.sets[0];
+  mixed.sets.push(
+    { ...row, id: 'two', kg: 8, reps: 15 },
+    { ...row, id: 'three', exercise: 'press', kg: 25 },
+    { ...row, id: 'four', deleted: true, kg: 50 },
+  );
+  const data = [
+    mixed,
+    workout(previous, 'remo1', 10, 8),
+    workout(today, 'press', 35, 10),
+    workout(today, 'plancha-lateral', 0, 40),
+    workout(today, 'plancha-lateral', 5, 25),
+    { ...workout(today, 'remo1', 40, 20), end: null },
+    { ...workout(today, 'remo1', 50, 20), deleted: true },
+    { ...workout(today, 'remo1', 60, 20), sets: [{ ...row, deleted: true }] },
+  ];
+  const report = progress(
+    data,
+    [pain],
+    'weeks8',
+    today,
+    0,
+    () => assert.fail('Whole workout metrics'),
+    'remo1',
+  );
+  assert.equal(report.sessions, 2);
+  assert.equal(report.sets, 3);
+  assert.equal(report.volume, 640);
+  assert.equal(report.estimated, 16);
+  assert.equal(report.maxWeight, 12);
+  assert.equal(report.bestCount, 15);
+  assert.equal(report.totalCount, 33);
+  assert.equal(report.averageEffort, null);
+  assert.equal(report.averagePain, null);
+  assert.deepEqual(report.pain, []);
+  assert.deepEqual(
+    report.workouts.map((w) => w.sets.length),
+    [2, 1],
+  );
+  assert.deepEqual(
+    report.buckets.slice(-3).map((b) => b.maxWeight),
+    [null, 10, 12],
+  );
+  assert.deepEqual(
+    report.buckets.slice(-3).map((b) => b.volume),
+    [0, 160, 480],
+  );
+  const earlier = progress(data, [], 'days7', today, -1, undefined, 'remo1');
+  assert.equal(earlier.sessions, 1);
+  assert.equal(earlier.volume, 160);
+  const holds = progress(data, [], 'months6', today, 0, undefined, 'plancha-lateral');
+  assert.equal(holds.bestCount, 40);
+  assert.equal(holds.totalCount, 65);
+  assert.equal(holds.maxWeight, 5);
+  assert.equal(holds.volume, 0);
+  assert.equal(holds.estimated, null);
+  assert.equal(progress(data, [], 'months6', today, 0, undefined, 'copa').sessions, 0);
+});

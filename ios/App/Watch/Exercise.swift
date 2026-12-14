@@ -67,3 +67,32 @@ extension Workout {
         logged.reduce(0) { $0 + (Exercise.byID[$1.exercise]?.volume($1) ?? 0) }
     }
 }
+
+struct HoldStopwatch {
+    private var started: Int64?
+    private var elapsed: Int64 = 0
+
+    var running: Bool { started != nil }
+    var active: Bool { running || elapsed > 0 }
+
+    private func milliseconds(at now: Int64) -> Int64 {
+        elapsed + max(0, now - (started ?? now))
+    }
+
+    func seconds(at now: Int64) -> Int {
+        Int(min(9999, milliseconds(at: now) / 1000))
+    }
+
+    mutating func toggle(at now: Int64) {
+        if running {
+            elapsed = milliseconds(at: now)
+            started = nil
+        } else {
+            started = now
+        }
+    }
+
+    mutating func reset() {
+        self = HoldStopwatch()
+    }
+}

@@ -136,7 +136,7 @@ final class WatchTraining: NSObject, ObservableObject {
 
     func log(kg: Double, reps: Int, replacing id: String?) {
         guard Exercise.byID[selected] != nil, workout?.active == true else { return }
-        workout?.log(selected, kg: kg, reps: reps, replacing: id)
+        workout?.log(selected, kg: kg, reps: reps, replacing: id, restSeconds: link.restSeconds)
         commit()
         WKInterfaceDevice.current().play(.success)
     }

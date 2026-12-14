@@ -6,6 +6,7 @@ test('Watch sets, live readings and final report share one journal entry without
 }) => {
   await page.addInitScript(() => {
     localStorage.setItem('forza-language', 'es');
+    localStorage.setItem('forza-rest', '135');
     const listeners = new Map<string, (event: unknown) => void>();
     const sent: { json: string; start: boolean }[] = [];
     let snapshot = { inbox: {}, reports: {} };
@@ -18,7 +19,7 @@ test('Watch sets, live readings and final report share one journal entry without
           { name: 'WorkoutFolder', methods: promises(['status', 'exportBackup']) },
           {
             name: 'ForzaHealth',
-            methods: [...promises(['submit', 'snapshot', 'acknowledge']), { name: 'addListener' }],
+            methods: [...promises(['submit', 'snapshot', 'acknowledge', 'setRest']), { name: 'addListener' }],
           },
         ],
         nativeCallback(
@@ -33,10 +34,12 @@ test('Watch sets, live readings and final report share one journal entry without
         async nativePromise(
           _: string,
           method: string,
-          options: { json: string; start: boolean; data: string; token: string },
+          options: { json: string; start: boolean; data: string; token: string; seconds: number },
         ) {
           if (method === 'status') return {};
-          if (method === 'snapshot') return { json: JSON.stringify(snapshot), storageError: false, watchStatus };
+          if (method === 'setRest') localStorage.setItem('nativeRest', String(options.seconds));
+          if (method === 'snapshot')
+            return { json: JSON.stringify(snapshot), storageError: false, watchStatus };
           if (method === 'submit') {
             sent.push(options);
             if (options.start) {
@@ -63,6 +66,7 @@ test('Watch sets, live readings and final report share one journal entry without
           exercises: ['press'],
           end: done ? at : undefined,
           updated: at,
+          rest: done ? undefined : { setID: 'watch-set', until: at + 135000, updated: at },
           sets: [{ id: 'watch-set', at, updated: at, deleted: false, exercise: 'press', kg: 12.5, reps: 10 }],
         };
         snapshot = {
@@ -86,8 +90,11 @@ test('Watch sets, live readings and final report share one journal entry without
     });
   });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const lastSent = () => page.evaluate(() => JSON.parse(Reflect.get(window, 'sent').at(-1).json));
+  const nativeRest = () => page.evaluate(() => localStorage.getItem('nativeRest'));
   await page.goto('/');
   await button('Empezar entrenamiento').click();
+  await expect.poll(nativeRest).toBe('135');
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'sent')[0]?.start)).toBe(true);
   await expect(page.getByRole('status')).toContainText('Conectando con el Apple Watch');
   await expect(button('Conectar Apple Watch')).toHaveCount(0);
@@ -102,6 +109,13 @@ test('Watch sets, live readings and final report share one journal entry without
   await expect(page.locator('.summary')).toContainText('250 kg');
   await expect(page.locator('.watch-link')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('receipt'))).toBe('live');
+  await expect(page.getByRole('timer')).toContainText(/02:1[0-5]/);
+  const until = await page.evaluate(() => Number(localStorage.getItem('forza-until')));
+  await button('+15 s').click();
+  expect((await lastSent()).rest).toMatchObject({ setID: 'watch-set', until: until + 15000 });
+  await button('Omitir').click();
+  expect((await lastSent()).rest).toMatchObject({ setID: 'watch-set', until: 0 });
+  await expect(page.getByRole('timer')).toHaveCount(0);
   await page.evaluate(() => Reflect.get(window, 'pulse')());
   await expect(page.locator('.vitals')).toContainText('137 ppm');
   await expect(page.locator('.vitals')).toContainText('108 kcal');
@@ -110,6 +124,13 @@ test('Watch sets, live readings and final report share one journal entry without
   await expect
     .poll(() => page.evaluate(() => JSON.parse(Reflect.get(window, 'sent').at(-1).json).sets.length))
     .toBe(2);
+  const sent = await lastSent();
+  expect(sent.rest).toMatchObject({ setID: sent.sets[1].id, until: sent.sets[1].at + 135000 });
+  await button('Ajustes').click();
+  await page.getByLabel('Descanso entre series').selectOption({ label: 'Desactivado' });
+  await button('Cerrar').click();
+  await expect.poll(nativeRest).toBe('0');
+  await expect(page.getByRole('timer')).toBeVisible();
   await page.evaluate(() => Reflect.get(window, 'watchEvent')(true));
   await expect(page.locator('.vitals')).toContainText('Guardado en Salud');
   await expect(page.locator('.vitals')).toContainText('129 ppm');
@@ -127,8 +148,8 @@ test('Watch sets, live readings and final report share one journal entry without
   await button('Exportar').click();
   const data = await page.evaluate(() => localStorage.getItem('export')!);
   expect(JSON.parse(data).sessions[0].sets).toHaveLength(2);
-  expect(data).not.toMatch(/"(?:kcal|bpm|readings|average|peak)"/);
-  expect(await page.evaluate(() => Reflect.get(window, 'sent').length)).toBe(3);
+  expect(data).not.toMatch(/"(?:kcal|bpm|readings|average|peak|rest)"/);
+  expect(await page.evaluate(() => Reflect.get(window, 'sent').length)).toBe(5);
   await page.reload();
   await button('Historial').click();
   await expect(page.locator('.history > button')).toHaveCount(1);

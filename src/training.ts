@@ -7,7 +7,14 @@ const watchSession = z
     end: z.number().nullable().default(null),
     sets: z.array(z.looseObject({ rir: z.number().nullable().default(null) })),
   })
-  .pipe(sessionSchema);
+  .pipe(sessionSchema)
+  .and(
+    z.object({
+      rest: z
+        .object({ setID: z.string(), until: z.int().nonnegative(), updated: z.int().nonnegative() })
+        .optional(),
+    }),
+  );
 
 export const readingsSchema = z.object({
   bpm: z.int().positive().optional(),

@@ -15,6 +15,7 @@ test('sesión, RIR, edición, recarga, descanso, historial, récords y sugerenci
   await click('Empezar entrenamiento');
   await click('Añadir ejercicio');
   await page.getByRole('dialog').getByText('Press de banca plano', { exact: true }).click();
+  await expect(page.locator('.stopwatch')).toHaveCount(0);
   await click('Registrar serie');
   await expect(page.getByRole('alert')).toBeVisible();
   await page.getByLabel('Peso en kg').fill('12');
@@ -340,4 +341,55 @@ test('la WebView de escritorio usa el puente nativo y omite el service worker', 
     'forget_folder',
   ]);
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+});
+
+test('El cronómetro de una plancha se pausa, se reanuda y guarda segundos completos', async ({ page }) => {
+  const click = (name: string) => button(page, name).click();
+  await page.clock.install({ time: new Date('2026-03-20T12:00:00Z') });
+  await page.goto('/');
+  await click('Empezar entrenamiento');
+  await click('Añadir ejercicio');
+  await page.getByRole('searchbox').fill('plancha lateral');
+  await page.locator('dialog .choices button').click();
+  const timer = page.getByRole('timer', { name: 'Cronómetro' });
+  const seconds = page.getByLabel('Segundos por lado', { exact: true });
+  await expect(timer).toHaveText('0 s');
+  await page.clock.pauseAt(new Date('2026-03-20T12:01:00Z'));
+  const press = async (label: string, ms = 100) => {
+    await click(label);
+    await page.clock.runFor(ms);
+  };
+  await press('Empezar', 2750);
+  await expect(timer).toHaveText('2 s');
+  await expect(seconds).toBeDisabled();
+  await press('Pausar', 3000);
+  await expect(timer).toHaveText('2 s');
+  await expect(seconds).toHaveValue('2');
+  await press('Continuar', 1450);
+  await expect(timer).toHaveText('4 s');
+  await press('Reiniciar cronómetro', 2000);
+  await expect(timer).toHaveText('0 s');
+  await expect(seconds).toHaveValue('0');
+  await press('Empezar', 5100);
+  await page.reload();
+  // IndexedDB opens asynchronously. Advance the paused rendering clock as it loads.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(30);
+      return timer.count();
+    })
+    .toBe(1);
+  await page.clock.runFor(1100);
+  await expect(timer).toHaveText('6 s');
+  await press('Registrar serie');
+  await expect(page.locator('.previous')).toContainText('6 s / lado');
+  await expect(timer).toHaveText('0 s');
+  await expect(page.locator('.rest')).toContainText('Descanso');
+  await press('Empezar', 3100);
+  await press('Pausar');
+  await press('Registrar serie');
+  await expect(page.locator('.previous')).toContainText('3 s / lado');
+  await expect(page.locator('button.set-row')).toHaveCount(2);
+  await press('Editar serie 2');
+  await expect(page.getByRole('dialog').locator('.stopwatch')).toHaveCount(0);
 });

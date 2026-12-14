@@ -27,6 +27,8 @@ import {
   LucideCalendarDays,
   LucidePlus,
   LucidePlay,
+  LucidePause,
+  LucideRotateCcw,
   LucideLayers,
   LucideChevronLeft,
   LucideChevronRight,
@@ -56,6 +58,7 @@ import {
 import { catalog, equipment, groups, matches, type Exercise } from './catalog';
 import { I18n } from './i18n';
 import { type Series } from './model';
+import { Stopwatch } from './stopwatch';
 
 const icons = {
   food: LucideUtensils,
@@ -74,6 +77,8 @@ const icons = {
   calendar: LucideCalendarDays,
   plus: LucidePlus,
   play: LucidePlay,
+  pause: LucidePause,
+  reset: LucideRotateCcw,
   layers: LucideLayers,
   left: LucideChevronLeft,
   right: LucideChevronRight,
@@ -215,6 +220,7 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
             <button
               type="button"
               [attr.aria-label]="timed ? ui.fewerSeconds : ui.fewerReps"
+              [disabled]="!!stopwatch?.running"
               (click)="step('reps', -1)"
             >
               <ui-icon name="minus" [size]="16" />
@@ -224,12 +230,15 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
               [attr.aria-label]="timed ? durationLabel : ui.repetitions"
               inputmode="numeric"
               placeholder="—"
-              [(ngModel)]="reps"
+              [disabled]="!!stopwatch?.running"
+              [ngModel]="stopwatch?.active ? stopwatch!.seconds() : reps"
+              (ngModelChange)="manualCount($event)"
               (focus)="$any($event.target).select()"
             />
             <button
               type="button"
               [attr.aria-label]="timed ? ui.moreSeconds : ui.moreReps"
+              [disabled]="!!stopwatch?.running"
               (click)="step('reps', 1)"
             >
               <ui-icon name="plus" [size]="16" />
@@ -248,10 +257,36 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
           </label>
         }
       </div>
+      @if (stopwatch; as watch) {
+        <div class="stopwatch" [class.running]="watch.running">
+          <div>
+            <small>{{ ui.stopwatch }}</small>
+            <b role="timer" [attr.aria-label]="ui.stopwatch">{{ watch.seconds() }} s</b>
+          </div>
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="watch.seconds() >= 9999"
+            (click)="error = ''; watch.toggle()"
+          >
+            <ui-icon [name]="watch.running ? 'pause' : 'play'" [size]="17" />
+            {{ watch.running ? ui.pause : watch.active ? ui.resume : ui.start }}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="ui.resetStopwatch"
+            [title]="ui.resetStopwatch"
+            (click)="resetStopwatch()"
+          >
+            <ui-icon name="reset" />
+          </button>
+        </div>
+      }
       @if (error) {
         <p class="danger" role="alert">{{ ui[error] }}</p>
       }
-      <button class="primary wide" type="submit">
+      <button class="primary wide" type="submit" [disabled]="stopwatch?.active && !stopwatch?.seconds()">
         <ui-icon name="check" />{{ edit() ? ui.saveChanges : ui.logSet }}
       </button>
     </form>
@@ -260,9 +295,11 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
 export class SetForm {
   readonly i18n = inject(I18n);
   exercise = input.required<Exercise>();
+  sessionID = input<string>();
   previous = input<Series>();
   edit = input(false);
   saved = output<Values>();
+  stopwatch?: Stopwatch;
   kg = '';
   reps = '';
   rir: number | null = null;
@@ -274,6 +311,14 @@ export class SetForm {
     });
   }
   ngOnChanges(changes: SimpleChanges) {
+    if (changes['exercise'] || changes['sessionID']) {
+      this.stopwatch?.dispose();
+      const session = this.sessionID();
+      this.stopwatch =
+        session && !this.edit() && this.exercise().unit === 'seconds'
+          ? new Stopwatch(session, this.exercise().id)
+          : undefined;
+    }
     const old: Series | undefined = changes['previous']?.previousValue;
     if (old && (Number(this.kg.replace(',', '.')) !== old.kg || Number(this.reps) !== old.reps)) return;
     const p = this.previous();
@@ -281,7 +326,20 @@ export class SetForm {
     this.reps = p ? String(p.reps) : '';
     this.rir = this.exercise().unit === 'reps' && this.edit() && p ? p.rir : null;
   }
+  ngOnDestroy() {
+    this.stopwatch?.dispose();
+  }
+  manualCount(value: string) {
+    if (this.stopwatch?.active) this.stopwatch.reset();
+    this.reps = value;
+  }
+  resetStopwatch() {
+    this.stopwatch?.reset();
+    this.reps = '0';
+    this.error = '';
+  }
   step(field: 'kg' | 'reps', delta: number) {
+    if (field === 'reps' && this.stopwatch?.active) this.manualCount(String(this.stopwatch.seconds()));
     const current = Number(this[field].replace(',', '.')) || 0;
     this[field] = this.i18n.inputValue(
       Math.max(field === 'kg' ? 0 : 1, Math.round((current + delta) * 100) / 100),
@@ -293,12 +351,17 @@ export class SetForm {
       this.error = 'weightError';
       return;
     }
-    if (!/^\d{1,4}$/.test(this.reps) || Number(this.reps) < 1) {
+    const count = this.stopwatch?.active ? String(this.stopwatch.currentSeconds()) : this.reps;
+    if (!/^\d{1,4}$/.test(count) || Number(count) < 1) {
       this.error = this.exercise().unit === 'seconds' ? 'secondsError' : 'repsError';
       return;
     }
     this.error = '';
-    this.saved.emit({ kg: Number(kg), reps: Number(this.reps), rir: this.rir });
+    this.saved.emit({ kg: Number(kg), reps: Number(count), rir: this.rir });
+    if (this.stopwatch?.active) {
+      this.stopwatch.reset();
+      this.reps = count;
+    }
     if (!this.edit()) this.rir = null;
   }
 }

@@ -92,3 +92,67 @@ test('Log pain during a workout and at finish without losing the effort rating o
   await expect(page.locator('.volume .bars button')).toHaveCount(6);
   await expect(page.locator('.averagePain strong')).toHaveText('4.5/10');
 });
+
+test('Exercise progress links sets to each period and adapts to timed holds', async ({ page }) => {
+  await page.addInitScript(() => {
+    const sessions = [0, 2].map((days) => {
+      const start = new Date();
+      start.setDate(start.getDate() - days);
+      const at = start.getTime();
+      const sets = [
+        { exercise: 'press', kg: 12 - days, reps: 10 },
+        { exercise: 'plancha-lateral', kg: 0, reps: 40 - days * 5 },
+        { exercise: 'ruso', kg: 12, reps: 10 },
+      ].map((set) => ({ ...set, id: set.exercise + days, at, updated: at, rir: null, deleted: false }));
+      return {
+        id: 'test-' + days,
+        name: 'Test',
+        exercises: sets.map((s) => s.exercise),
+        sets,
+        start: at,
+        end: at,
+        updated: at,
+        deleted: false,
+      };
+    });
+    localStorage.setItem('forza-pending-example', JSON.stringify({ version: 1, routines: [], sessions }));
+  });
+  await page.goto('/#stats');
+  await expect(page.locator('.volume strong')).toHaveText('680 kg');
+  await select(page, 'Period', '7 days');
+  await select(page, 'Exercise', 'Flat dumbbell bench press');
+  await expect(page.locator('.averagePain, .averageEffort, .pain-tools')).toHaveCount(0);
+  await expect(page.locator('.sessions strong')).toHaveText('2');
+  await expect(page.locator('.maxWeight strong')).toHaveText('12 kg');
+  await expect(page.locator('.estimated strong')).toHaveText('16 kg');
+  await expect(page.locator('.volume strong')).toHaveText('440 kg');
+  await expect(page.locator('.totalCount strong')).toHaveText('20');
+  await expect(page.locator('.exercise-history a')).toHaveCount(2);
+  await page.locator('.maxWeight .bars button').last().click();
+  await expect(page.locator('.volume small')).toContainText('240 kg');
+  await expect(page.locator('.exercise-history a')).toHaveCount(1);
+  await expect(page.locator('.set-values span')).toHaveText('12 kg × 10 reps');
+  await select(page, 'Exercise', 'Side plank');
+  await expect(page.locator('.exercise-history a')).toHaveCount(2);
+  await expect(page.locator('.volume, .estimated')).toHaveCount(0);
+  await expect(page.locator('.bestCount strong')).toHaveText('40 s');
+  await expect(page.locator('.totalCount strong')).toHaveText('70 s');
+  await expect(page.locator('.bestCount small')).toHaveText('Seconds per side');
+  await button(page, 'Previous period').click();
+  await expect(page.locator('workout-statistics .empty')).toContainText('No sets');
+  await button(page, 'Next period').click();
+  await select(page, 'Exercise', 'All exercises');
+  await expect(page.locator('.volume strong')).toHaveText('680 kg');
+  await button(page, 'Records').click();
+  await page.locator('.record-head').filter({ hasText: 'Russian twist' }).click();
+  await button(page, 'View progress').click();
+  await expect(page.locator('.volume strong')).toHaveText('240 kg');
+  await button(page, 'Settings').click();
+  await select(page, 'Language', 'Español');
+  await button(page, 'Cerrar').click();
+  await expect(page.getByLabel('Ejercicio', { exact: true }).locator('option:checked')).toHaveText(
+    'Giros rusos',
+  );
+  await page.locator('.exercise-history a').first().click();
+  await expect(page.locator('.summary')).toContainText('360 kg');
+});

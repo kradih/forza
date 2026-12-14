@@ -31,6 +31,7 @@ final class PhoneWorkouts {
         }
         link.availabilityChanged = { [weak self] in
             guard let self else { return }
+            self.link.shareRest()
             if self.link.connected, self.journal.outbox != nil {
                 self.journal.flush(self.link.publish)
                 self.persist()
@@ -65,6 +66,10 @@ final class PhoneWorkouts {
     func acknowledge(id: String, token: String) {
         journal.acknowledge(id: id, token: token)
         persist(notify: false)
+    }
+
+    func setRest(_ seconds: Int) {
+        link.setRest(seconds)
     }
 
     private func cancelLaunch() {
@@ -142,7 +147,7 @@ final class PhoneWorkouts {
 final class ForzaHealth: CAPPlugin, CAPBridgedPlugin {
     let identifier = "ForzaHealth"
     let jsName = "ForzaHealth"
-    let pluginMethods: [CAPPluginMethod] = ["submit", "snapshot", "acknowledge"].map {
+    let pluginMethods: [CAPPluginMethod] = ["submit", "snapshot", "acknowledge", "setRest"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private let workouts = PhoneWorkouts.shared
@@ -152,6 +157,17 @@ final class ForzaHealth: CAPPlugin, CAPBridgedPlugin {
         workouts.live = { [weak self] id, readings in
             guard let data = try? JSONEncoder().encode(readings) else { return }
             self?.notifyListeners("readings", data: ["id": id, "json": String(decoding: data, as: UTF8.self)])
+        }
+    }
+
+    @objc func setRest(_ call: CAPPluginCall) {
+        guard let seconds = call.getInt("seconds"), (0...3599).contains(seconds) else {
+            call.reject("Invalid rest time")
+            return
+        }
+        DispatchQueue.main.async {
+            self.workouts.setRest(seconds)
+            call.resolve()
         }
     }
 

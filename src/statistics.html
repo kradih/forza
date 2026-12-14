@@ -1,8 +1,26 @@
 @let ui = i18n.text();
 @let r = report();
+@let ex = exercise();
 @let focus = selected();
 <div class="page-title">
   <h1>{{ ui.statistics }}</h1>
+  <div class="exercise-filter">
+    @if (ex) {
+      <img [src]="ex.image" alt="" />
+    } @else {
+      <ui-icon name="dumbbell" [size]="18" />
+    }
+    <select [attr.aria-label]="ui.exercise" [ngModel]="ex?.id || ''" (ngModelChange)="filter.emit($event)">
+      <option value="">{{ ui.allExercises }}</option>
+      @for (group of choices(); track group.label) {
+        <optgroup [label]="group.label">
+          @for (option of group.items; track option.id) {
+            <option [value]="option.id">{{ option.name[i18n.language()] }}</option>
+          }
+        </optgroup>
+      }
+    </select>
+  </div>
   <select [attr.aria-label]="ui.period" [ngModel]="period()" (ngModelChange)="changePeriod($event, 0)">
     @for (p of periods; track p) {
       <option [value]="p">{{ ui[p] }}</option>
@@ -24,63 +42,91 @@
       <ui-icon name="right" [size]="18" />
     </button>
   </div>
-  <p>{{ ui.statsHint }}</p>
+  <p>{{ ex ? ui.exerciseStatsHint : ui.statsHint }}</p>
 </div>
-<div class="charts">
-  @for (chart of charts(); track chart.key) {
-    <article [class]="chart.key">
-      <div class="between">
-        <h3>{{ ui[chart.key] }}</h3>
-        <strong>{{ chart.total }}</strong>
-      </div>
-      <small aria-live="polite">
-        @if (focus !== null) {
-          {{ chart.bars[focus].label }} · {{ chart.bars[focus].value }}
-        } @else if (chart.key === 'sessions') {
-          {{ ui.setCount(r.sets) }}
-        } @else if (chart.key === 'averagePain') {
-          {{ area() ? ui[area()!] : ui.allAreas }} · {{ ui.entryCount(r.pain.length) }}
-        } @else if (chart.key === 'activeEnergy') {
-          {{ ui.energyHint }}
-        } @else if (chart.key === 'averagePulse') {
-          {{ ui.pulseHint }}
-        } @else if (chart.total === '—') {
-          {{ ui.noData }}
-        }
-      </small>
-      <div class="bars" role="group" [attr.aria-label]="ui[chart.key]">
-        @for (bar of chart.bars; track $index; let i = $index) {
-          <button
-            [attr.aria-label]="bar.label + ' · ' + bar.value"
-            [title]="bar.label + ' · ' + bar.value"
-            [attr.aria-pressed]="focus === i"
-            (click)="selected.set(focus === i ? null : i)"
-          >
-            <span class="track">
-              @if (bar.height !== null) {
-                <span class="fill" [style.height.%]="bar.height"></span>
-              }
-            </span>
-            <span>{{ bar.tick }}</span>
-          </button>
-        }
-      </div>
-    </article>
-  }
-</div>
-<section>
-  <div class="pain-tools">
-    <h2>{{ ui.painHistory }}</h2>
-    <select [attr.aria-label]="ui.bodyArea" [(ngModel)]="area">
-      <option [ngValue]="null">{{ ui.allAreas }}</option>
-      @for (a of areas; track a) {
-        <option [ngValue]="a">{{ ui[a] }}</option>
-      }
-    </select>
-    <button class="link" (click)="addPain.emit()"><ui-icon name="plus" [size]="17" />{{ ui.addPain }}</button>
+@if (ex && !r.sets) {
+  <div class="empty" role="status">
+    <ui-icon name="chart" [size]="36" />
+    <h2>{{ ex.name[i18n.language()] }}</h2>
+    <p>{{ ui.noExerciseSets }}</p>
   </div>
-  <pain-list [entries]="r.pain" (edit)="editPain.emit($event)" />
-  @if (!r.pain.length) {
-    <p>{{ ui.painEmpty }}</p>
+} @else {
+  <div class="charts">
+    @for (chart of charts(); track chart.key) {
+      <article [class]="chart.key">
+        <div class="between">
+          <h3>{{ chart.title }}</h3>
+          <strong>{{ chart.total }}</strong>
+        </div>
+        <small aria-live="polite">
+          @if (focus !== null) {
+            {{ chart.bars[focus].label }} · {{ chart.bars[focus].value }}
+          } @else if (chart.hint) {
+            {{ chart.hint }}
+          } @else if (chart.key === 'averagePain') {
+            {{ area() ? ui[area()!] : ui.allAreas }} · {{ ui.entryCount(r.pain.length) }}
+          } @else if (chart.total === '—') {
+            {{ ui.noData }}
+          }
+        </small>
+        <div class="bars" role="group" [attr.aria-label]="chart.title">
+          @for (bar of chart.bars; track $index; let i = $index) {
+            <button
+              [attr.aria-label]="bar.label + ' · ' + bar.value"
+              [title]="bar.label + ' · ' + bar.value"
+              [attr.aria-pressed]="focus === i"
+              (click)="selected.set(focus === i ? null : i)"
+            >
+              <span class="track">
+                @if (bar.height !== null) {
+                  <span class="fill" [style.height.%]="bar.height"></span>
+                }
+              </span>
+              <span>{{ bar.tick }}</span>
+            </button>
+          }
+        </div>
+      </article>
+    }
+  </div>
+  @if (ex) {
+    <section class="exercise-history">
+      <h2>{{ ui.setsBySession }}</h2>
+      @for (row of displayedWorkouts(); track row.session.id) {
+        <a [href]="'#sesion/' + row.session.id">
+          <div>
+            <b>{{ i18n.date(row.session.start) }}</b>
+            <small>{{ i18n.clock(row.session.start) }} · {{ ui.setCount(row.sets.length) }}</small>
+          </div>
+          <div class="set-values">
+            @for (set of row.sets; track set.id) {
+              <span>{{ i18n.setSummary(ex, set.kg, set.reps) }}</span>
+            }
+          </div>
+          <ui-icon name="right" [size]="16" />
+        </a>
+      } @empty {
+        <p>{{ ui.noExerciseSets }}</p>
+      }
+    </section>
+  } @else {
+    <section>
+      <div class="pain-tools">
+        <h2>{{ ui.painHistory }}</h2>
+        <select [attr.aria-label]="ui.bodyArea" [(ngModel)]="area">
+          <option [ngValue]="null">{{ ui.allAreas }}</option>
+          @for (a of areas; track a) {
+            <option [ngValue]="a">{{ ui[a] }}</option>
+          }
+        </select>
+        <button class="link" (click)="addPain.emit()">
+          <ui-icon name="plus" [size]="17" />{{ ui.addPain }}
+        </button>
+      </div>
+      <pain-list [entries]="r.pain" (edit)="editPain.emit($event)" />
+      @if (!r.pain.length) {
+        <p>{{ ui.painEmpty }}</p>
+      }
+    </section>
   }
-</section>
+}

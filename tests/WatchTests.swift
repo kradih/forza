@@ -2,7 +2,64 @@ import Foundation
 
 @main
 struct WatchTests {
+    static func testStopwatch() {
+        var timer = HoldStopwatch()
+        precondition(!timer.active && timer.seconds(at: 0) == 0)
+        timer.toggle(at: 1000)
+        precondition(timer.running && timer.seconds(at: 1999) == 0)
+        timer.toggle(at: 3750)
+        precondition(!timer.running && timer.seconds(at: 30_000) == 2)
+        timer.toggle(at: 40_000)
+        precondition(timer.seconds(at: 40_250) == 3)
+        precondition(timer.seconds(at: 12_000_000) == 9999)
+        timer.reset()
+        precondition(!timer.active && timer.seconds(at: 50_000) == 0)
+    }
+
+    static func testRest() throws {
+        let start = Workout.now - 1000
+        var workout = Workout(name: "Rest", start: start, updated: start)
+        precondition(workout.remainingRest(at: start) == 0)
+        workout.log("ruso", kg: 8, reps: 12, restSeconds: 135)
+        let first = workout.logged[0]
+        let deadline = first.at + 135_000
+        precondition(workout.remainingRest(at: first.at) == 135)
+        precondition(workout.remainingRest(at: deadline - 1) == 1)
+        precondition(workout.remainingRest(at: deadline) == 0)
+        workout.log("ruso", kg: 10, reps: 10, replacing: first.id)
+        workout.select("press")
+        precondition(workout.rest?.until == deadline)
+
+        var phone = PhoneJournal()
+        phone.receive(WorkoutPacket(workout: workout, report: WorkoutReport(state: .watch)))
+        var edit = phone.claim()!
+        edit.rest = RestTimer(setID: first.id, until: deadline + 15_000, updated: first.at + 5000)
+        let extended = phone.update(edit)!.workout
+        precondition(workout.merging(extended).remainingRest(at: deadline) == 15)
+        let data = try JSONEncoder().encode(extended)
+        let restored = try JSONDecoder().decode(Workout.self, from: data)
+        precondition(restored.remainingRest(at: first.at + 30_000) == 120)
+        edit.rest = RestTimer(setID: first.id, until: 0, updated: first.at + 6000)
+        let skipped = phone.update(edit)!.workout
+        precondition(skipped.merging(extended).remainingRest(at: first.at + 6100) == 0)
+        precondition(extended.merging(skipped).rest?.until == 0)
+
+        workout.log("press", kg: 10, reps: 8, restSeconds: 0)
+        precondition(workout.merging(extended).remainingRest(at: workout.logged.last!.at) == 0)
+        workout.log("press", kg: 10, reps: 8)
+        let last = workout.logged.last!
+        precondition(skipped.merging(workout).remainingRest(at: last.at) == 90)
+        var removed = workout
+        removed.sets[2].deleted = true
+        removed.rest = nil
+        precondition(workout.merging(removed).rest == nil)
+        workout.finish(discard: false)
+        precondition(workout.merging(extended).remainingRest(at: last.at) == 0)
+    }
+
     static func main() throws {
+        try testRest()
+        testStopwatch()
         let start = Workout.now - 1000
         var session = Workout(name: "Free workout", start: start, updated: start)
         let id = session.id

@@ -75,15 +75,17 @@ export class App {
   readonly route = signal(location.hash.slice(1) || 'entrenar');
   readonly session = computed(() => this.db.sessions().find((s) => 'sesion/' + s.id === this.route()));
   readonly active = computed(() => this.db.sessions().find((s) => !s.end));
-  readonly current = computed(() =>
-    this.session()
-      ? this.session()!.end
-        ? 'historial'
-        : 'entrenar'
-      : this.nav.some((n) => n.id === this.route())
-        ? this.route()
-        : 'entrenar',
-  );
+  readonly statsExercise = computed(() => {
+    const route = this.route();
+    const id = route.slice('stats/'.length);
+    return route.startsWith('stats/') && Object.hasOwn(exercises, id) ? exercises[id] : undefined;
+  });
+  readonly current = computed(() => {
+    const session = this.session();
+    if (session) return session.end ? 'historial' : 'entrenar';
+    if (this.statsExercise()) return 'stats';
+    return this.nav.some((n) => n.id === this.route()) ? this.route() : 'entrenar';
+  });
   readonly now = signal(Date.now());
   readonly remaining = computed(() => Math.max(0, Math.ceil((this.db.until() - this.now()) / 1000)));
   readonly today = computed(() => day(this.now()));
@@ -311,10 +313,18 @@ export class App {
     this.open(session);
     navigator.storage?.persist?.().catch(() => {});
   }
-  private patch(s: Session, changes: Partial<Session>) {
+  private patch(s: Session, changes: Partial<Session>, restUntil?: number) {
     const next = { ...s, ...changes, updated: Math.max(s.updated + 1, Date.now()) };
     this.db.save(next);
-    if (s.end === null) this.health.submit(next);
+    if (s.end === null) {
+      if (restUntil !== undefined) this.db.setUntil(restUntil);
+      else if (changes.sets && setsOf(s).at(-1)?.id !== setsOf(next).at(-1)?.id) this.db.setUntil(0);
+      this.health.submit(next, false, restUntil);
+    }
+  }
+  adjustRest(s: Session, until: number) {
+    this.db.setUntil(until);
+    this.health.submit(s, false, until);
   }
   rename(s: Session) {
     this.title = this.displayName(s);
@@ -370,9 +380,9 @@ export class App {
   record(s: Session, id: string, values: Values) {
     const at = Math.max(s.start, Date.now(), (s.sets.at(-1)?.at ?? 0) + 1);
     const set: Series = { id: uuid(), exercise: id, at, updated: at, deleted: false, ...values };
-    this.patch(s, { sets: [...s.sets, set] });
+    const restUntil = this.db.rest() ? at + this.db.rest() * 1000 : 0;
+    this.patch(s, { sets: [...s.sets, set] }, restUntil);
     this.now.set(at);
-    this.db.setUntil(this.db.rest() ? at + this.db.rest() * 1000 : 0);
     window.setTimeout(
       () => document.querySelector('.move-body set-form')?.scrollIntoView({ block: 'nearest' }),
       60,

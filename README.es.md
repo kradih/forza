@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-![Pantalla de inicio de Forza con datos de ejemplo](docs/forza.png)
+![Inicio de Forza en español con tres rutinas y un resumen semanal de ejemplo](docs/forza-es.png)
 
 Forza es un diario de entrenamiento de fuerza, nutrición y peso corporal en inglés y español. Al abrirlo por primera vez está en inglés. En **Settings → Language** selecciona **Español**. La aplicación recuerda el idioma en ese dispositivo.
 
@@ -19,7 +19,13 @@ La PWA de Angular 22 y las aplicaciones para Linux, macOS, Android, iOS y iPadOS
 
 En **Ejercicios → Core** encontrarás 14 ejercicios. Para las planchas, el barco y el hollow hold, introduce los **segundos** que mantuviste la postura. En la plancha lateral anota el tiempo por lado. Para los crunches, las elevaciones de piernas, los giros rusos, los escaladores y el bird dog, anota las repeticiones.
 
+Para medir una postura, pulsa el botón de reproducción del cronómetro. Puedes pausar, continuar o volver a cero con la flecha circular. Pulsa **Registrar serie** para guardar los segundos completos, incluso si el cronómetro sigue en marcha. También puedes escribir el tiempo a mano. El cronómetro está disponible en el reloj junto al botón de la serie.
+
 En **Ajustes → Descanso entre series** puedes cambiar el descanso de 90 segundos, desactivarlo o elegir **Personalizado** y guardar minutos y segundos. El cambio se aplica a partir de la próxima serie. El contador conserva la hora de fin aunque cambies de pantalla. El aviso al terminar depende de que la app esté activa y el dispositivo admita vibración.
+
+| Cronómetro en marcha | Descanso entre series |
+| :---: | :---: |
+| <img src="docs/stopwatch-es.png" width="310" alt="Plancha lateral con el cronómetro en 42 segundos y los botones para pausar, reiniciar y registrar la serie"> | <img src="docs/rest-es.png" width="310" alt="Serie guardada de 42 segundos por lado y cuenta atrás con las opciones de añadir 15 segundos u omitir el descanso"> |
 
 ## Apple Watch y Salud
 
@@ -33,8 +39,10 @@ Instala Forza en el iPhone y en el Apple Watch enlazado con watchOS 10 o posteri
 
 1. Al empezar desde el iPhone, Forza intenta iniciar la misma sesión en el reloj. También puedes pulsar **Empezar** directamente en el reloj. Acepta los permisos de Salud para guardar entrenamientos y leer el pulso y la energía activa en el reloj.
 2. Pulsa **Elegir ejercicio** y elige un grupo muscular y un ejercicio. Toca el peso, las repeticiones o los segundos para ajustarlos con la corona o los botones. Indica los kg de una mancuerna y, cuando corresponda, las repeticiones por lado. Si usas tu peso corporal, introduce solo el lastre.
-3. Pulsa **+ Serie 1** para registrarla. El reloj mantiene los valores para la siguiente serie. Toca el lápiz y elige una serie para corregirla. **Nuevo ejercicio** abre el catálogo y la lista de ejercicios de la sesión. Desliza hacia la izquierda para consultar **tiempo, pulsaciones, calorías activas y volumen**. Una raya indica que falta una lectura.
+3. Pulsa **+ Serie 1** para registrarla. El reloj mantiene los valores para la siguiente serie. Toca el lápiz y elige una serie para corregirla. **Nuevo ejercicio** abre el catálogo y la lista de ejercicios de la sesión. Desliza hacia la izquierda para consultar **tiempo, pulsaciones, calorías activas y volumen**. Entre series también verás cuánto descanso queda. Una raya indica que falta una lectura.
 4. Vuelve a la primera pantalla y desplázate hasta **Finalizar**. Elige **Guardar** o **Descartar**. Puedes acabar también desde el iPhone. Si el reloj se hizo cargo de la sesión, él la guarda en Salud como [entrenamiento de fuerza tradicional](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype/traditionalstrengthtraining). En caso contrario, lo hace el iPhone con tu permiso.
+
+El reloj usa el descanso que elijas en **Ajustes** del iPhone a partir de la próxima serie. Si pulsas **+15 s** u **Omitir** en el iPhone, el reloj actualiza la cuenta atrás al recibir el cambio. Sin conexión, usa el último ajuste recibido o 90 segundos si aún no se ha sincronizado.
 
 Si el reloj tarda en conectarse al empezar, Forza lo vuelve a intentar. Si no responde, abre Forza en el reloj y pulsa **Conectar Apple Watch** en la sesión abierta del iPhone. Si saliste de la sesión, pulsa **Continuar** para volver a ella. Conservas la hora de inicio y las series.
 
@@ -61,7 +69,20 @@ El lector y el [catálogo local de España](docs/foods.md) funcionan sin Interne
 - Pulsa **Dolor** en la barra superior en cualquier momento o **Añadir registro de dolor** al finalizar. Elige la zona, el lado si procede y la intensidad de 0 a 10. Puedes marcar una posible lesión y añadir notas. Cada entrada se guarda de forma independiente, incluso si descartas el entrenamiento.
 - En **Progreso** puedes ver sesiones terminadas, volumen, esfuerzo medio y dolor medio. Elige 7 días, 8 semanas o 6 meses. Pulsa una barra para consultar las cifras de ese intervalo. Los promedios solo incluyen valoraciones registradas. El dolor de 0 cuenta. Filtra por zona y pulsa una entrada para editarla o eliminarla.
 
-![Gráficas de ejemplo](docs/stats.png)
+### Progreso por ejercicio
+
+En **Progreso**, abre **Todos los ejercicios** y elige uno. También puedes pulsar **Ver progreso** en su ficha. Las gráficas muestran el peso máximo, la 1RM estimada, las repeticiones y el volumen según corresponda. En las posturas por tiempo puedes comparar la serie más larga y la duración total.
+
+En este ejemplo de press de banca plano, el peso máximo por mancuerna subió de 12 a 18 kg en ocho semanas. Al pulsar la última barra puedes ver las cuatro series de esa semana debajo de las gráficas.
+
+![Progreso del press de banca plano con la última semana seleccionada y el detalle de las cuatro series](docs/progress-es.png)
+
+<details>
+<summary>Ver las estadísticas de todos los ejercicios en las mismas ocho semanas</summary>
+
+![Resumen de 24 sesiones con gráficas de volumen, esfuerzo medio y dolor medio](docs/stats-es.png)
+
+</details>
 
 ## Aplicaciones nativas
 
@@ -147,7 +168,7 @@ Los binarios de Linux y macOS usan un [diálogo nativo de Tauri](https://v2.taur
 
 Forza escribe un archivo `forza-<UUID>.json` por instalación. Combina los cambios al abrir la app, recuperar el foco o la conexión, después de cada modificación y cada minuto con la app visible. El proveedor de nube se encarga de transferir los archivos. Antes de cambiar de dispositivo deja que termine esa transferencia.
 
-Las series con identificadores distintos se conservan. Si editas el mismo registro en varios dispositivos, prevalece la edición con la fecha de modificación más reciente. Mantén sincronizados los relojes. Las eliminaciones dejan una marca en los archivos para que las copias anteriores no recuperen series borradas. Al editar simultáneamente una rutina, prevalece una sola versión de su lista de ejercicios. El idioma y el descanso predeterminado son locales. Los registros de dolor se combinan por identificador.
+Las series con identificadores distintos se conservan. Si editas el mismo registro en varios dispositivos, prevalece la edición con la fecha de modificación más reciente. Mantén sincronizados los relojes. Las eliminaciones dejan una marca en los archivos para que las copias anteriores no recuperen series borradas. Al editar simultáneamente una rutina, prevalece una sola versión de su lista de ejercicios. El idioma y el descanso predeterminado quedan fuera de las copias. El iPhone comparte el descanso con el Apple Watch enlazado. Los registros de dolor se combinan por identificador.
 
 **Privacidad y recuperación.** El diario usa IndexedDB y un registro temporal de escrituras pendientes en el almacenamiento local. Las copias JSON incluyen los datos en claro, incluidas las notas, el dolor, el esfuerzo, las comidas, el peso corporal y las marcas de eliminación. Guarda la carpeta en un espacio privado. **Nube → Exportar** crea una copia independiente. **Importar** valida y combina el archivo con tus datos. Exporta una copia antes de borrar los datos del navegador o desinstalar la app.
 

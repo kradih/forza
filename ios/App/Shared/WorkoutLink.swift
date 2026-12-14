@@ -26,7 +26,30 @@ final class WorkoutLink: NSObject, WCSessionDelegate {
 
     var reachable: Bool { connected && WCSession.default.isReachable }
 
+    // The phone owns the preference. The watch keeps its last value for offline starts.
+    var restSeconds: Int { UserDefaults.standard.object(forKey: "restSeconds") as? Int ?? 90 }
+
+    func setRest(_ seconds: Int) {
+        guard (0...3599).contains(seconds) else { return }
+        UserDefaults.standard.set(seconds, forKey: "restSeconds")
+        #if os(iOS)
+        shareRest()
+        #endif
+    }
+
     #if os(iOS)
+    func shareRest() {
+        guard connected else { return }
+        let session = WCSession.default
+        var context = session.applicationContext
+        guard context["restSeconds"] as? Int != restSeconds else { return }
+        context["restSeconds"] = restSeconds
+        try? session.updateApplicationContext(context)
+        if session.isReachable {
+            session.sendMessage(["restSeconds": restSeconds], replyHandler: nil, errorHandler: nil)
+        }
+    }
+
     var paired: Bool {
         WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
     }
@@ -47,7 +70,11 @@ final class WorkoutLink: NSObject, WCSessionDelegate {
         let payload = ["workout": data]
         // Latest state replaces previous live updates. Keep each final result in the
         // delivery queue even if the user starts another workout while out of range.
-        let queued = (try? session.updateApplicationContext(payload)) != nil
+        var context: [String: Any] = payload
+        #if os(iOS)
+        context["restSeconds"] = restSeconds
+        #endif
+        let queued = (try? session.updateApplicationContext(context)) != nil
         if !packet.workout.active { session.transferUserInfo(payload) }
         if session.isReachable { session.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
         return queued || !packet.workout.active
@@ -90,7 +117,11 @@ final class WorkoutLink: NSObject, WCSessionDelegate {
         sending = true
         WCSession.default.sendMessage(["claim": true], replyHandler: { message in
             let workout = (message["current"] as? Data).flatMap { try? JSONDecoder().decode(Workout.self, from: $0) }
-            DispatchQueue.main.async { self.completeRequest(id, workout: workout) }
+            let seconds = message["restSeconds"] as? Int
+            DispatchQueue.main.async {
+                if let seconds { self.setRest(seconds) }
+                self.completeRequest(id, workout: workout)
+            }
         }, errorHandler: { _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 guard self.requestID == id else { return }
@@ -140,9 +171,12 @@ final class WorkoutLink: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveMessage message: [String: Any],
                  replyHandler: @escaping ([String: Any]) -> Void) {
         DispatchQueue.main.async {
-            guard message["claim"] as? Bool == true, let workout = self.claim?(),
-                  let data = try? JSONEncoder().encode(workout) else { replyHandler([:]); return }
-            replyHandler(["current": data])
+            guard message["claim"] as? Bool == true else { replyHandler([:]); return }
+            var reply: [String: Any] = ["restSeconds": self.restSeconds]
+            if let workout = self.claim?(), let data = try? JSONEncoder().encode(workout) {
+                reply["current"] = data
+            }
+            replyHandler(reply)
         }
     }
 
@@ -151,6 +185,11 @@ final class WorkoutLink: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { decode(context) }
 
     private func decode(_ payload: [String: Any]) {
+        #if os(watchOS)
+        if let seconds = payload["restSeconds"] as? Int {
+            DispatchQueue.main.async { self.setRest(seconds) }
+        }
+        #endif
         if let data = payload["workout"] as? Data,
            let packet = try? JSONDecoder().decode(WorkoutPacket.self, from: data) {
             DispatchQueue.main.async { self.receive?(packet) }

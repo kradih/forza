@@ -12,7 +12,7 @@ struct WorkoutScreen: View {
         Group {
             if let workout = training.workout, workout.active {
                 TabView(selection: $page) {
-                    SetPage(workout: workout).tag(0)
+                    SetPage(workout: workout).id(workout.id).tag(0)
                     Metrics(workout: workout, values: training.readings).tag(1)
                 }
                 .tabViewStyle(.page)
@@ -61,6 +61,8 @@ private struct SetPage: View {
     @State private var replacing: String?
     @State private var kg = 0.0
     @State private var reps = 10.0
+    @State private var stopwatch = HoldStopwatch()
+    @State private var displayedExercise = ""
 
     private enum Field: Int, Identifiable {
         case weight, reps
@@ -85,24 +87,16 @@ private struct SetPage: View {
                 }
                 .buttonStyle(.plain)
                 if let exercise {
-                    let loadLabel = exercise.weights == 0 ? localized("Lastre", "Load")
-                        : localized("kg / manc.", "kg / DB")
-                    HStack(spacing: 5) {
-                        fieldButton(loadLabel, kg, .weight)
-                        fieldButton(exercise.countLabel, reps, .reps)
-                    }
-                    Button {
-                        training.log(kg: kg, reps: Int(reps), replacing: replacing)
-                        replacing = nil
-                    } label: {
-                        if let index {
-                            Label(localized("Guardar ", "Save set ") + String(index + 1), systemImage: "checkmark")
-                        } else {
-                            Label(localized("Serie ", "Set ") + String(previous.count + 1), systemImage: "plus")
+                    if stopwatch.running {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            let now = Int64(context.date.timeIntervalSince1970 * 1000)
+                            VStack(spacing: 5) {
+                                controls(exercise, index, previous.count, Double(stopwatch.seconds(at: now)))
+                            }
                         }
+                    } else {
+                        controls(exercise, index, previous.count, reps)
                     }
-                    .font(.headline)
-                    .buttonStyle(.borderedProminent)
                     if replacing != nil {
                         Button(localized("Cancelar", "Cancel")) {
                             replacing = nil
@@ -127,7 +121,10 @@ private struct SetPage: View {
             .padding(.bottom, 18)
         }
         .onChange(of: training.selected, initial: true) {
+            guard displayedExercise != training.selected else { return }
+            displayedExercise = training.selected
             replacing = nil
+            stopwatch.reset()
             kg = previous.last?.kg ?? (exercise?.weights == 0 ? 0 : 10)
             reps = Double(previous.last?.reps ?? 10)
         }
@@ -137,6 +134,7 @@ private struct SetPage: View {
         .sheet(isPresented: $choosingSet) {
             List(Array(previous.enumerated()), id: \.element.id) { position, lift in
                 Button {
+                    stopwatch.reset()
                     kg = lift.kg
                     reps = Double(lift.reps)
                     replacing = lift.id
@@ -166,8 +164,63 @@ private struct SetPage: View {
         }
     }
 
+    @ViewBuilder
+    private func controls(_ exercise: Exercise, _ index: Int?, _ count: Int, _ value: Double) -> some View {
+        let load = exercise.weights == 0 ? localized("Lastre", "Load") : localized("kg / manc.", "kg / DB")
+        HStack(spacing: 5) {
+            fieldButton(load, kg, .weight)
+            fieldButton(exercise.countLabel, value, .reps)
+                .disabled(stopwatch.running)
+        }
+        if exercise.unit == .seconds && replacing == nil {
+            HStack(spacing: 5) {
+                Button {
+                    let now = Workout.now
+                    stopwatch.toggle(at: now)
+                    reps = Double(stopwatch.seconds(at: now))
+                } label: {
+                    Label(stopwatch.running ? localized("Pausar", "Pause")
+                          : stopwatch.active ? localized("Continuar", "Resume") : localized("Iniciar", "Start"),
+                          systemImage: stopwatch.running ? "pause.fill" : "play.fill")
+                        .font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Button {
+                    stopwatch.reset()
+                    reps = 0
+                } label: { Image(systemName: "arrow.counterclockwise") }
+                    .frame(width: 44)
+                    .accessibilityLabel(localized("Reiniciar cronómetro", "Reset stopwatch"))
+            }
+        }
+        Button {
+            let logged = stopwatch.active ? stopwatch.seconds(at: Workout.now) : Int(reps)
+            guard logged > 0 else { return }
+            training.log(kg: kg, reps: logged, replacing: replacing)
+            if stopwatch.active {
+                stopwatch.reset()
+                reps = Double(logged)
+            }
+            replacing = nil
+        } label: {
+            if let index {
+                Label(localized("Guardar ", "Save set ") + String(index + 1), systemImage: "checkmark")
+            } else {
+                Label(localized("Serie ", "Set ") + String(count + 1), systemImage: "plus")
+            }
+        }
+        .font(.headline)
+        .buttonStyle(.borderedProminent)
+        .disabled(value < 1)
+    }
+
     private func fieldButton(_ label: String, _ value: Double, _ field: Field) -> some View {
-        Button { editing = field } label: {
+        Button {
+            if field == .reps {
+                stopwatch.reset()
+                reps = max(1, reps)
+            }
+            editing = field
+        } label: {
             VStack(spacing: 0) {
                 Text(label).font(.caption2).foregroundStyle(.secondary)
                 Text(value.formatted()).font(.title3.bold().monospacedDigit())
@@ -249,9 +302,19 @@ private struct Metrics: View {
             let recent = context.date.timeIntervalSince1970 - Double(values.pulseAt ?? 0) / 1000 < 30
             let pulse = workout.active ? (recent ? values.bpm : nil) : values.average
             let seconds = max(0, Int((workout.endDate ?? context.date).timeIntervalSince(workout.startDate)))
-            VStack(spacing: 6) {
+            let remaining = workout.remainingRest(at: Int64(context.date.timeIntervalSince1970 * 1000))
+            VStack(spacing: remaining > 0 ? 3 : 6) {
                 Label(elapsed(seconds), systemImage: "timer")
                     .font(.title3.bold().monospacedDigit()).foregroundStyle(Color.forza)
+                if remaining > 0 {
+                    HStack(spacing: 4) {
+                        Label(localized("Descanso", "Rest"), systemImage: "hourglass")
+                            .font(.caption)
+                        Text(elapsed(remaining)).font(.headline.monospacedDigit())
+                    }
+                    .foregroundStyle(.mint)
+                    .accessibilityElement(children: .combine)
+                }
                 HStack(spacing: 4) {
                     metric(pulse?.formatted() ?? "—", workout.active ? localized("ppm", "bpm")
                            : localized("media", "avg bpm"), "heart.fill", .pink)

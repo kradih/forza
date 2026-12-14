@@ -9,6 +9,7 @@ import {
   compute,
   empty,
   merge,
+  setsOf,
   type Backup,
   type FoodEntry,
   type WeightEntry,
@@ -152,11 +153,18 @@ export class Journal {
     else patch.routines.push(item);
     if (this.combine(patch)) this.changed(patch);
   }
-  async receiveWatch(session: Session) {
+  async receiveWatch(session: Session, rest?: { setID: string; until: number }) {
     const patch: Backup = { version: 1, sessions: [session], routines: [], pain: [], foods: [], weights: [] };
-    const wasActive = this.sessions().find((s) => !s.end)?.id === session.id;
+    const previous = this.sessions().find((s) => !s.end);
     if (!this.combine(patch)) return this.persist(this.data());
-    if (wasActive && (session.end !== null || session.deleted)) this.setUntil(0);
+    const active = this.sessions().find((s) => !s.end);
+    if (active?.id === session.id) {
+      const last = setsOf(active).at(-1);
+      // Replayed packets and edits must not restart a rest the user already skipped.
+      if (previous?.id !== session.id || setsOf(previous).at(-1)?.id !== last?.id) {
+        this.setUntil(rest && rest.setID === last?.id && rest.until > Date.now() ? rest.until : 0);
+      }
+    } else if (previous?.id === session.id) this.setUntil(0);
     return this.changed(patch);
   }
   private changed(patch: Backup) {

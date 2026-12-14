@@ -822,6 +822,40 @@ set-form {
 .fields.timed {
   grid-template-columns: 1fr 1fr;
 }
+.stopwatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.stopwatch > div {
+  margin-right: auto;
+}
+.stopwatch b {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.stopwatch .secondary {
+  min-height: 44px;
+  padding: 0 14px;
+}
+.stopwatch button:last-child {
+  width: 44px;
+  flex: none;
+  padding: 0;
+}
+.stopwatch button:first-of-type {
+  color: var(--accent);
+}
+.stopwatch.running b,
+.stopwatch.running button:first-of-type {
+  color: #77ddc2;
+}
 .fields label {
   color: #b4b4bf;
   font-size: 13px;
@@ -1480,6 +1514,18 @@ dialog::backdrop {
   }
   .stepper button {
     width: 27px;
+  }
+  .stopwatch {
+    gap: 6px;
+    padding: 8px;
+  }
+  .stopwatch .secondary {
+    font-size: 13px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .stopwatch small {
+    font-size: 12px;
   }
   .stepper input {
     font-size: 16px;

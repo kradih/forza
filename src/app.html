@@ -99,10 +99,18 @@
       } @else if (!s.end && health.watchStatus() !== 'unpaired') {
         <div class="watch-link" role="status">
           @switch (health.watchStatus()) {
-            @case ('connecting') { <small>{{ ui.watchConnecting }}</small> }
-            @case ('missing') { <small>{{ ui.watchMissing }}</small> }
-            @case ('permission') { <small>{{ ui.watchPermission }}</small> }
-            @case ('offline') { <small>{{ ui.watchOffline }}</small> }
+            @case ('connecting') {
+              <small>{{ ui.watchConnecting }}</small>
+            }
+            @case ('missing') {
+              <small>{{ ui.watchMissing }}</small>
+            }
+            @case ('permission') {
+              <small>{{ ui.watchPermission }}</small>
+            }
+            @case ('offline') {
+              <small>{{ ui.watchOffline }}</small>
+            }
           }
           @if (health.watchStatus() !== 'connecting') {
             <button class="secondary sm" (click)="health.submit(s, true)">{{ ui.connectWatch }}</button>
@@ -131,8 +139,8 @@
         <span
           ><ui-icon name="timer" />{{ ui.rest }} <b>{{ timer(remaining()) }}</b></span
         >
-        <button (click)="db.setUntil(db.until() + 15000)">+15 s</button>
-        <button (click)="db.setUntil(0)">{{ ui.skip }}</button>
+        <button (click)="adjustRest(s, db.until() + 15000)">+15 s</button>
+        <button (click)="adjustRest(s, 0)">{{ ui.skip }}</button>
       </div>
     }
     @if (s.end) {
@@ -211,6 +219,7 @@
               @if (!s.end) {
                 <set-form
                   [exercise]="e"
+                  [sessionID]="s.id"
                   [previous]="db.stats().records.get(id)?.last"
                   (saved)="record(s, id, $event)"
                 />
@@ -371,7 +380,13 @@
         <exercise-list (chosen)="info($event)" />
       }
       @case ('stats') {
-        <workout-statistics [today]="today()" (editPain)="openPain($event)" (addPain)="openPain()" />
+        <workout-statistics
+          [today]="today()"
+          [exercise]="statsExercise()"
+          (filter)="go($event ? 'stats/' + $event : 'stats')"
+          (editPain)="openPain($event)"
+          (addPain)="openPain()"
+        />
       }
       @case ('nutricion') {
         <nutrition-journal [today]="today()" />
@@ -641,6 +656,11 @@
           <p>{{ selected.perSide ? ui.sideHoldHint : ui.holdHint }}</p>
         } @else if (selected.perSide) {
           <p>{{ ui.perSideHint }}</p>
+        }
+        @if (db.stats().records.has(selected.id)) {
+          <button class="secondary wide" (click)="go('stats/' + selected.id)">
+            <ui-icon name="chart" />{{ ui.viewProgress }}
+          </button>
         }
         @if (!s?.end) {
           @if (s?.exercises?.includes(selected.id)) {

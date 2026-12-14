@@ -2,7 +2,7 @@
 
 [Español](README.es.md)
 
-![Forza home screen with sample workouts](docs/forza.png)
+![Forza home screen with three routines and a sample weekly summary](docs/forza.png)
 
 Forza is an offline strength training journal for Linux, macOS, Android, iPhone, iPad and the web. Log dumbbell and bodyweight exercises, build routines, track personal records and see how your workouts feel over time.
 
@@ -31,7 +31,13 @@ Press **Super + Space** and search for **Forza**. The installer copies the execu
 
 Open **Exercises → Core** for 14 exercises. For planks, boat pose and the hollow body hold, enter the **seconds** you held the position. Log the side plank in seconds per side. Enter reps for crunches, leg raises, Russian twists, mountain climbers and bird dogs.
 
+To time a hold, press play on the stopwatch. Pause and resume as needed or tap the circular arrow to reset. **Log set** saves whole seconds even if the stopwatch is running. You can still enter the time manually. The watch also has stopwatch controls next to the set button.
+
 Rest defaults to 90 seconds. Under **Settings → Rest between sets**, choose a preset, **Off**, or **Custom**. Enter minutes and seconds and press **Save time**. Changes apply from the next set. You can also add 15 seconds or skip a running rest.
+
+| Stopwatch running | Rest between sets |
+| :---: | :---: |
+| <img src="docs/stopwatch-en.png" width="310" alt="Side plank stopwatch at 42 seconds with controls to pause, reset or log the set"> | <img src="docs/rest-en.png" width="310" alt="Saved 42-second hold per side and a rest countdown with options to add 15 seconds or skip"> |
 
 ## Apple Watch and Health
 
@@ -46,7 +52,9 @@ Install Forza on your iPhone and paired Apple Watch running watchOS 10 or later.
 1. Start a workout on your iPhone to launch Forza on the watch, or tap **Start** on your watch. Allow Forza to save workouts and read heart rate and active energy.
 2. Choose an exercise by muscle group. Tap the weight, reps or seconds and adjust with the Digital Crown or buttons. Enter the weight of one dumbbell.
 3. Tap **+ Set 1** to log the set. Tap the pencil to correct a previous set or **New exercise** to switch exercises.
-4. Swipe left to see time, heart rate, active calories and volume. Return to the first page, scroll to **Finish** and save or discard.
+4. Swipe left to see elapsed time, heart rate, active calories, volume and the remaining rest time between sets. Return to the first page, scroll to **Finish** and save or discard.
+
+Choose a rest duration in **Settings** on the iPhone. Changes apply to the next set. Tap **+15 s** or **Skip** on the iPhone to adjust a running countdown on both devices. Offline, the watch uses the last setting it received or 90 seconds before the first sync.
 
 If the watch takes a moment to connect, Forza retries automatically. If it still doesn’t respond, open Forza on your watch and tap **Connect Apple Watch** in your active iPhone workout. Tap **Resume** on the home screen to get back to it. Your start time and sets stay intact.
 
@@ -70,8 +78,6 @@ The scanner and [Spanish food catalogue](docs/foods.md) work offline. Camera fra
 
 Use **Pain** in the top bar at any time, including between workouts. You can also add entries when finishing a workout. Select the body area, an optional side and a pain level from 0 to 10. Add notes or flag a possible injury. Each entry is saved separately and stays in the journal if you discard its workout.
 
-![Forza statistics with sample data](docs/stats.png)
-
 Open **Stats** to compare 7 days, 8 weeks or 6 months. Use the arrows to move through past periods. Select a bar to see values for the same interval across the charts.
 
 - Session and volume totals include completed workouts. Effort averages include only rated workouts.
@@ -82,9 +88,24 @@ For timed holds, Forza tracks the longest duration at each load, including holds
 
 Ten reps with two 12 kg dumbbells count as 240 kg of volume. For exercises logged per side, the calculation includes both sides. Forza estimates one-rep max per dumbbell using the Epley formula for 2–10 reps and the actual weight for one rep. It skips the estimate for longer sets and bodyweight movements.
 
+### Progress by exercise
+
+In **Stats**, open **All exercises** and choose one. You can also tap **View progress** on an exercise’s details page. Compare peak weight, estimated 1RM, reps and volume where applicable. Timed exercises show the longest hold and total duration.
+
+In this bench press example, the heaviest weight per dumbbell increased from 12 to 18 kg over eight weeks. Selecting the last bar shows the four sets from that week below the charts.
+
+![Flat dumbbell bench press progress with the last week selected and all four sets listed](docs/progress-en.png)
+
+<details>
+<summary>See stats for all exercises over the same eight weeks</summary>
+
+![Overview of 24 workouts with charts for volume, average effort and average pain](docs/stats.png)
+
+</details>
+
 ## Data and backups
 
-Forza stores your journal on your device. Each browser, website origin and native app has its own storage. The language and default rest time stay on that device.
+Forza stores your journal on your device. Each browser, website origin and native app has its own storage. Language and rest settings stay out of backups. The iPhone shares the rest duration with its paired watch.
 
 - **Sync → Export** creates a JSON backup. **Import** validates and merges it with your journal. Export a copy before clearing app data or uninstalling.
 - To sync devices, choose the same private cloud folder on each one. The native apps and supported desktop browsers can sync folders. Other browsers support manual backups. Wait for your cloud provider to transfer files before switching devices.

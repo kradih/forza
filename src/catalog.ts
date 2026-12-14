@@ -565,7 +565,6 @@ const sheets: Record<string, Row[]> = {
         en: 'Sit down and twist your torso to bring the dumbbell to each side.',
         es: 'Sentado, rota el tronco llevando la mancuerna a cada lado.',
       },
-      true,
     ],
     [
       'concentrado',

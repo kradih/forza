@@ -101,16 +101,25 @@ test('Los segundos se conservan al importar y dan récords por lastre sin sumar 
   assert.deepEqual(medals.get('4'), ['duration']);
 });
 
-test('El volumen pondera implementos y lados, sin duplicar la carga del curl alterno', () => {
+test('El volumen cuenta las mancuernas movidas y solo duplica las repeticiones anotadas por lado', () => {
   for (const [ex, n] of Object.entries({
+    pullover: 120,
+    extension: 120,
+    copa: 120,
+    hip: 120,
+    ruso: 120,
     press: 240,
     remo1: 240,
     giro: 240,
+    patada: 240,
+    concentrado: 240,
     bulgara: 480,
-    copa: 120,
+    zancada: 480,
+    rumano1: 480,
+    subida: 480,
     flexion: 120,
   })) {
-    assert.equal(volume(entry('1', 12, 10, ex)), n);
+    assert.equal(volume(entry('1', 12, 10, ex)), n, ex);
   }
   assert.equal(volume(entry('1', 0, 20, 'flexion')), 0);
 });

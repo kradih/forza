@@ -27,6 +27,8 @@ struct WatchTests {
         precondition(core.volume == 0)
         core.log("crunch-lateral", kg: 5, reps: 8)
         precondition(core.volume == 80)
+        core.log("ruso", kg: 12, reps: 10)
+        precondition(core.volume == 200)
         precondition(watch.volume == 730)
         precondition(watch.exercises == ["press", "bulgara", "flexion"])
 

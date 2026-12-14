@@ -45,7 +45,7 @@
   {"id":"rumano1","name":{"en":"Single-leg deadlift","es":"Peso muerto a una pierna"},"group":{"en":"Legs","es":"Piernas"},"weights":2,"perSide":true,"unit":"reps"},
   {"id":"subida","name":{"en":"Box step-up","es":"Subida al cajón"},"group":{"en":"Legs","es":"Piernas"},"weights":2,"perSide":true,"unit":"reps"},
   {"id":"crunch","name":{"en":"Abdominal crunch","es":"Crunch abdominal"},"group":{"en":"Core","es":"Core"},"weights":0,"perSide":false,"unit":"reps"},
-  {"id":"ruso","name":{"en":"Russian twist","es":"Giros rusos"},"group":{"en":"Core","es":"Core"},"weights":1,"perSide":true,"unit":"reps"},
+  {"id":"ruso","name":{"en":"Russian twist","es":"Giros rusos"},"group":{"en":"Core","es":"Core"},"weights":1,"perSide":false,"unit":"reps"},
   {"id":"concentrado","name":{"en":"Concentration curl","es":"Curl concentrado"},"group":{"en":"Biceps","es":"Bíceps"},"weights":1,"perSide":true,"unit":"reps"},
   {"id":"plancha","name":{"en":"Forearm plank","es":"Plancha frontal"},"group":{"en":"Core","es":"Core"},"weights":0,"perSide":false,"unit":"seconds"},
   {"id":"plancha-lateral","name":{"en":"Side plank","es":"Plancha lateral"},"group":{"en":"Core","es":"Core"},"weights":0,"perSide":true,"unit":"seconds"},

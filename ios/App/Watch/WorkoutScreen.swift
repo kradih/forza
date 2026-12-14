@@ -87,10 +87,9 @@ private struct SetPage: View {
                 if let exercise {
                     let loadLabel = exercise.weights == 0 ? localized("Lastre", "Load")
                         : localized("kg / manc.", "kg / DB")
-                    let repsLabel = exercise.perSide ? localized("Rep. / lado", "Reps / side") : "Reps"
                     HStack(spacing: 5) {
                         fieldButton(loadLabel, kg, .weight)
-                        fieldButton(repsLabel, reps, .reps)
+                        fieldButton(exercise.countLabel, reps, .reps)
                     }
                     Button {
                         training.log(kg: kg, reps: Int(reps), replacing: replacing)
@@ -112,7 +111,7 @@ private struct SetPage: View {
                         }
                     } else if let last = previous.last {
                         Button { choosingSet = true } label: {
-                            Label("\(last.kg.formatted()) kg × \(last.reps)", systemImage: "pencil")
+                            Label(exercise.summary(last), systemImage: "pencil")
                                 .font(.caption).frame(minHeight: 34)
                         }
                         .buttonStyle(.plain)
@@ -143,7 +142,7 @@ private struct SetPage: View {
                     replacing = lift.id
                     choosingSet = false
                 } label: {
-                    Text("\(position + 1) · \(lift.kg.formatted()) kg × \(lift.reps)")
+                    Text("\(position + 1) · \(exercise?.summary(lift) ?? "")")
                         .font(.body.monospacedDigit())
                 }
             }
@@ -153,9 +152,8 @@ private struct SetPage: View {
             if field == .weight {
                 NumberPicker(title: exercise?.weights == 0 ? localized("Lastre (kg)", "Load (kg)")
                              : localized("kg por mancuerna", "kg per dumbbell"), value: $kg, step: 0.5, minimum: 0)
-            } else {
-                NumberPicker(title: exercise?.perSide == true ? localized("Rep. por lado", "Reps per side")
-                             : localized("Repeticiones", "Repetitions"), value: $reps, step: 1, minimum: 1)
+            } else if let exercise {
+                NumberPicker(title: exercise.countTitle, value: $reps, step: 1, minimum: 1)
             }
         }
         .confirmationDialog(localized("¿Finalizar?", "Finish workout?"), isPresented: $confirming,

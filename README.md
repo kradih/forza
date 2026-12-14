@@ -8,7 +8,7 @@ Forza is an offline strength training journal for Linux, macOS, Android, iPhone,
 
 With the [Apple Watch companion app](#apple-watch-and-health), you can log sets on your wrist, follow your heart rate and active calories, and save strength workouts to Apple Health.
 
-Forza opens in English. Choose **Settings → Language → Español** to switch to Spanish. Search for any of the 48 exercises in either language.
+Forza opens in English. Choose **Settings → Language → Español** to switch to Spanish. Search for any of the 60 exercises in either language.
 
 ## Install on Omarchy
 
@@ -26,8 +26,10 @@ Press **Super + Space** and search for **Forza**. The installer copies the execu
 
 1. Choose **Start workout** or press play on a routine. Tap a suggested exercise or **Add exercise**. Tap the image for a description.
 2. Enter the weight of **one dumbbell** and the reps. Enter reps per side for unilateral movements. For bodyweight exercises, enter only the added weight. Optionally enter how many reps you had left in reserve (RIR).
-3. Select **Log set**. Forza records the time and starts the rest timer. Tap a set to edit or delete it. The next set starts with your previous weight and reps.
+3. Select **Log set**. Forza records the time and starts the rest timer. Tap a set to edit or delete it. Forza fills in your previous values for the next set.
 4. Choose **Finish** to rate your effort from 1 to 10 and write a note. Both are optional. Press **Finish and save**. Open a workout in **History** to edit your feedback or repeat its exercises.
+
+Open **Exercises → Core** for 14 exercises. For planks, boat pose and the hollow body hold, enter the **seconds** you held the position. Log the side plank in seconds per side. Enter reps for crunches, leg raises, Russian twists, mountain climbers and bird dogs.
 
 Rest defaults to 90 seconds. Under **Settings → Rest between sets**, choose a preset, **Off**, or **Custom**. Enter minutes and seconds and press **Save time**. Changes apply from the next set. You can also add 15 seconds or skip a running rest.
 
@@ -42,7 +44,7 @@ Install Forza on your iPhone and paired Apple Watch running watchOS 10 or later.
 *Apple Watch simulator screenshots with sample data.*
 
 1. Start a workout on your iPhone to launch Forza on the watch, or tap **Start** on your watch. Allow Forza to save workouts and read heart rate and active energy.
-2. Choose an exercise by muscle group. Tap the weight or reps and adjust with the Digital Crown or buttons. Enter the weight of one dumbbell.
+2. Choose an exercise by muscle group. Tap the weight, reps or seconds and adjust with the Digital Crown or buttons. Enter the weight of one dumbbell.
 3. Tap **+ Set 1** to log the set. Tap the pencil to correct a previous set or **New exercise** to switch exercises.
 4. Swipe left to see time, heart rate, active calories and volume. Return to the first page, scroll to **Finish** and save or discard.
 
@@ -75,6 +77,8 @@ Open **Stats** to compare 7 days, 8 weeks or 6 months. Use the arrows to move th
 - Session and volume totals include completed workouts. Effort averages include only rated workouts.
 - The pain chart averages the recorded scores, including zero. Filter by body area to narrow the chart and the list. Tap an entry to edit or delete it.
 - **Records** shows your heaviest weight, best reps at each weight, highest training volume and estimated one-rep max. Tap a record to open the original workout. A trophy marks a personal best when you log a set.
+
+For timed holds, Forza tracks the longest duration at each load, including holds with no added weight. Timed sets have no RIR and do not add to lifting volume.
 
 Ten reps with two 12 kg dumbbells count as 240 kg of volume. For exercises logged per side, the calculation includes both sides. Forza estimates one-rep max per dumbbell using the Epley formula for 2–10 reps and the actual weight for one rep. It skips the estimate for longer sets and bodyweight movements.
 

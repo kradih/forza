@@ -153,6 +153,7 @@
     <div class="moves">
       @for (id of s.exercises; track id) {
         @let e = ex[id];
+        @let timed = e.unit === 'seconds';
         @let logged = sets(s, id);
         @let isOpen = focused() === id || s.end;
         <article class="move" [id]="'move-' + id">
@@ -175,14 +176,23 @@
           @if (isOpen) {
             <div class="move-body">
               @if (logged.length) {
-                <div class="set-row labels">
+                <div class="set-row labels" [class.timed]="timed">
                   <span>{{ ui.set }}</span><span>{{ ui.time }}</span
                   ><span>{{ e.weights ? ui.kgPerDumbbell : 'kg' }}</span
-                  ><span>{{ e.perSide ? ui.repsPerSide : ui.reps }}</span
-                  ><span>RIR</span>
+                  ><span>{{
+                    timed ? (e.perSide ? ui.sideSeconds : ui.seconds) : e.perSide ? ui.repsPerSide : ui.reps
+                  }}</span>
+                  @if (!timed) {
+                    <span>RIR</span>
+                  }
                 </div>
                 @for (t of logged; track t.id; let i = $index) {
-                  <button class="set-row" (click)="edit(t)" [attr.aria-label]="ui.editSetNumber(i + 1)">
+                  <button
+                    class="set-row"
+                    [class.timed]="timed"
+                    (click)="edit(t)"
+                    [attr.aria-label]="ui.editSetNumber(i + 1)"
+                  >
                     <span
                       >{{ i + 1 }}
                       @if (db.stats().medals.get(t.id); as pr) {
@@ -190,9 +200,11 @@
                       }
                     </span>
                     <span>{{ clock(t.at) }}</span><b>{{ num(t.kg) }}</b
-                    ><b>{{ t.reps }}</b
-                    ><span>{{ t.rir ?? '—' }}</span
-                    ><ui-icon name="edit" [size]="14" />
+                    ><b>{{ t.reps }}</b>
+                    @if (!timed) {
+                      <span>{{ t.rir ?? '—' }}</span>
+                    }
+                    <ui-icon name="edit" [size]="14" />
                   </button>
                 }
               }
@@ -205,7 +217,7 @@
                 <div class="between hint">
                   <small
                     >{{ e.weights === 2 ? ui.volumeBoth : e.weights === 1 ? ui.weightPerDumbbell : ui.noLoad
-                    }}{{ e.perSide ? ' · ' + ui.bothSides : '' }}</small
+                    }}{{ e.perSide && !timed ? ' · ' + ui.bothSides : '' }}</small
                   >
                   <button class="icon" [attr.aria-label]="ui.removeExercise" (click)="confirmRemove(id)">
                     <ui-icon name="trash" [size]="17" />
@@ -443,26 +455,31 @@
                   <img [src]="r.exercise.image" alt="" /><b>{{ r.exercise.name[lang] }}</b
                   ><ui-icon name="trophy" />
                 </button>
-                <div class="marks">
-                  @for (
-                    m of [
-                      { title: r.exercise.weights ? ui.maxWeight : ui.maxLoad, mark: r.kg },
-                      { title: ui.estimated, mark: r.max },
-                      { title: ui.volumeSession, mark: r.volume },
-                    ];
-                    track m.title
-                  ) {
-                    <button [disabled]="!m.mark" (click)="go('sesion/' + m.mark?.session)">
-                      <small>{{ m.title }}</small><b>{{ m.mark ? num(m.mark.value) + ' kg' : '—' }}</b
-                      ><small>{{ m.mark ? date(m.mark.at) : '' }}</small>
-                    </button>
-                  }
-                </div>
-                <p>{{ ui.repsByWeight }}</p>
+                @if (r.exercise.unit === 'seconds') {
+                  <p>{{ ui.durationByWeight }}</p>
+                } @else {
+                  <div class="marks">
+                    @for (
+                      m of [
+                        { title: r.exercise.weights ? ui.maxWeight : ui.maxLoad, mark: r.kg },
+                        { title: ui.estimated, mark: r.max },
+                        { title: ui.volumeSession, mark: r.volume },
+                      ];
+                      track m.title
+                    ) {
+                      <button [disabled]="!m.mark" (click)="go('sesion/' + m.mark?.session)">
+                        <small>{{ m.title }}</small><b>{{ m.mark ? num(m.mark.value) + ' kg' : '—' }}</b
+                        ><small>{{ m.mark ? date(m.mark.at) : '' }}</small>
+                      </button>
+                    }
+                  </div>
+                  <p>{{ ui.repsByWeight }}</p>
+                }
                 @for (weight of r.weights; track weight[0]) {
                   <button class="rep-row" (click)="go('sesion/' + weight[1].session)">
-                    <b>{{ num(weight[0]) }} kg × {{ ui.repCount(weight[1].value) }}</b
-                    ><small>{{ date(weight[1].at) }}</small
+                    <b>{{ i18n.setSummary(r.exercise, weight[0], weight[1].value) }}</b><small>{{
+                      date(weight[1].at)
+                    }}</small
                     ><ui-icon name="right" [size]="16" />
                   </button>
                 }
@@ -604,6 +621,9 @@
           <b>{{ ui.weightReps }}</b> {{ ui.weightInfo }}
         </p>
         <p>
+          <b>{{ ui.duration }}.</b> {{ ui.holdInfo }}
+        </p>
+        <p>
           <b>{{ ui.volume }}.</b> {{ ui.volumeInfo }}
         </p>
         <p>
@@ -617,7 +637,9 @@
         <img class="detail" [src]="selected.image" [alt]="selected.name[lang]" />
         <h3>{{ ui[selected.group] }} · {{ ui[equipment(selected)] }}</h3>
         <p>{{ selected.cue[lang] }}</p>
-        @if (selected.perSide) {
+        @if (selected.unit === 'seconds') {
+          <p>{{ selected.perSide ? ui.sideHoldHint : ui.holdHint }}</p>
+        } @else if (selected.perSide) {
           <p>{{ ui.perSideHint }}</p>
         }
         @if (!s?.end) {
@@ -729,7 +751,7 @@
       }
       @case ('deleteSet') {
         <h2 id="modal-heading">{{ ui.deleteSetPrompt }}</h2>
-        <p>{{ num(editing.kg) }} kg × {{ ui.repCount(editing.reps) }} · {{ clock(editing.at) }}</p>
+        <p>{{ i18n.setSummary(ex[editing.exercise], editing.kg, editing.reps) }} · {{ clock(editing.at) }}</p>
         <button class="wide destructive" (click)="s && updateSet(s)">{{ ui.deleteSet }}</button>
       }
       @case ('removeExercise') {

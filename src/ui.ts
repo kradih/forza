@@ -177,16 +177,18 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
   imports: [FormsModule, Icon],
   template: `
     @let ui = i18n.text();
+    @let timed = exercise().unit === 'seconds';
+    @let durationLabel = exercise().perSide ? ui.secondsPerSide : ui.seconds;
     <form (ngSubmit)="submit()" novalidate>
       @if (previous(); as p) {
         @if (!edit()) {
           <small class="previous"
-            >{{ ui.lastSet }} · {{ i18n.num(p.kg) }} kg × {{ ui.repCount(p.reps)
-            }}{{ p.rir === null ? '' : ' · RIR ' + p.rir }}</small
+            >{{ ui.lastSet }} · {{ i18n.setSummary(exercise(), p.kg, p.reps)
+            }}{{ timed || p.rir === null ? '' : ' · RIR ' + p.rir }}</small
           >
         }
       }
-      <div class="fields">
+      <div class="fields" [class.timed]="timed">
         <label
           >{{ exercise().weights ? ui.kgLabel : ui.addedWeight }}
           <span class="stepper">
@@ -208,33 +210,43 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
           </span>
         </label>
         <label
-          >{{ exercise().perSide ? ui.sideLabel : ui.repetitions }}
+          >{{ timed ? durationLabel : exercise().perSide ? ui.sideLabel : ui.repetitions }}
           <span class="stepper">
-            <button type="button" [attr.aria-label]="ui.fewerReps" (click)="step('reps', -1)">
+            <button
+              type="button"
+              [attr.aria-label]="timed ? ui.fewerSeconds : ui.fewerReps"
+              (click)="step('reps', -1)"
+            >
               <ui-icon name="minus" [size]="16" />
             </button>
             <input
               name="reps"
-              [attr.aria-label]="ui.repetitions"
+              [attr.aria-label]="timed ? durationLabel : ui.repetitions"
               inputmode="numeric"
               placeholder="—"
               [(ngModel)]="reps"
               (focus)="$any($event.target).select()"
             />
-            <button type="button" [attr.aria-label]="ui.moreReps" (click)="step('reps', 1)">
+            <button
+              type="button"
+              [attr.aria-label]="timed ? ui.moreSeconds : ui.moreReps"
+              (click)="step('reps', 1)"
+            >
               <ui-icon name="plus" [size]="16" />
             </button>
           </span>
         </label>
-        <label [title]="ui.rirTitle"
-          >RIR
-          <select name="rir" aria-label="RIR" [(ngModel)]="rir">
-            <option [ngValue]="null">—</option>
-            @for (r of options; track r) {
-              <option [ngValue]="r">{{ r }}</option>
-            }
-          </select>
-        </label>
+        @if (!timed) {
+          <label [title]="ui.rirTitle"
+            >RIR
+            <select name="rir" aria-label="RIR" [(ngModel)]="rir">
+              <option [ngValue]="null">—</option>
+              @for (r of options; track r) {
+                <option [ngValue]="r">{{ r }}</option>
+              }
+            </select>
+          </label>
+        }
       </div>
       @if (error) {
         <p class="danger" role="alert">{{ ui[error] }}</p>
@@ -255,7 +267,7 @@ export class SetForm {
   reps = '';
   rir: number | null = null;
   options = Array.from({ length: 11 }, (_, i) => i);
-  error: 'weightError' | 'repsError' | '' = '';
+  error: 'weightError' | 'repsError' | 'secondsError' | '' = '';
   constructor() {
     effect(() => {
       this.kg = this.i18n.language() === 'es' ? this.kg.replace('.', ',') : this.kg.replace(',', '.');
@@ -267,7 +279,7 @@ export class SetForm {
     const p = this.previous();
     this.kg = p ? this.i18n.inputValue(p.kg) : this.exercise().weights ? '' : '0';
     this.reps = p ? String(p.reps) : '';
-    this.rir = this.edit() && p ? p.rir : null;
+    this.rir = this.exercise().unit === 'reps' && this.edit() && p ? p.rir : null;
   }
   step(field: 'kg' | 'reps', delta: number) {
     const current = Number(this[field].replace(',', '.')) || 0;
@@ -282,7 +294,7 @@ export class SetForm {
       return;
     }
     if (!/^\d{1,4}$/.test(this.reps) || Number(this.reps) < 1) {
-      this.error = 'repsError';
+      this.error = this.exercise().unit === 'seconds' ? 'secondsError' : 'repsError';
       return;
     }
     this.error = '';

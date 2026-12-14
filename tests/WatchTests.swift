@@ -18,7 +18,15 @@ struct WatchTests {
         watch.log("press", kg: 12.5, reps: 10)
         watch.log("bulgara", kg: 12, reps: 10)
         watch.log("flexion", kg: 0, reps: 10)
-        precondition(Exercise.all.count == 48)
+        precondition(Exercise.all.count == 60)
+        var core = Workout(name: "Core", start: start, updated: start)
+        core.log("plancha-lateral", kg: 5, reps: 45)
+        let sidePlank = Exercise.byID["plancha-lateral"]!
+        precondition(sidePlank.unit == .seconds && sidePlank.perSide)
+        precondition(sidePlank.summary(core.logged[0]).hasPrefix("45 s / "))
+        precondition(core.volume == 0)
+        core.log("crunch-lateral", kg: 5, reps: 8)
+        precondition(core.volume == 80)
         precondition(watch.volume == 730)
         precondition(watch.exercises == ["press", "bulgara", "flexion"])
 

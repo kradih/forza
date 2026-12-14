@@ -1,4 +1,5 @@
 import { computed, effect, Injectable, signal } from '@angular/core';
+import type { Exercise } from './catalog';
 import { en } from './i18n/en';
 import { es } from './i18n/es';
 
@@ -60,6 +61,15 @@ export class I18n {
   readonly num = (value: number) => this.numbers().format(value);
   readonly date = (at: number) => this.dates().format(at);
   readonly clock = (at: number) => this.times().format(at);
+  setSummary(exercise: Exercise, kg: number, count: number) {
+    const ui = this.text();
+    if (exercise.unit === 'seconds') {
+      return (
+        count + ' ' + (exercise.perSide ? ui.sideSeconds : 's') + (kg ? ' · ' + this.num(kg) + ' kg' : '')
+      );
+    }
+    return this.num(kg) + ' kg × ' + ui.repCount(count);
+  }
   inputValue(value: number) {
     return this.language() === 'es' ? String(value).replace('.', ',') : String(value);
   }

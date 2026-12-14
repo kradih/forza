@@ -17,16 +17,17 @@ const weights = [
   { id: day(now - 24 * hour), kg: 65, estimated: false, deleted: false, updated: now },
 ];
 
-test('The watch catalogue matches both languages, equipment and side multipliers', () => {
+test('The watch catalogue matches both languages, equipment, units and side multipliers', () => {
   const watch = JSON.parse(readFileSync('ios/App/Watch/Exercises.json', 'utf8'));
   assert.deepEqual(
     watch,
-    catalog.map(({ id, name, group, weights, perSide }) => ({
+    catalog.map(({ id, name, group, weights, perSide, unit }) => ({
       id,
       name,
       group: { en: en[group], es: es[group] },
       weights,
       perSide,
+      unit,
     })),
   );
 });

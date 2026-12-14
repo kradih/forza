@@ -13,9 +13,11 @@ La PWA de Angular 22 y las aplicaciones para Linux, macOS, Android, iOS y iPadOS
 ## Primera sesión
 
 1. Pulsa **Empezar entrenamiento**, elige una sugerencia o pulsa **Añadir ejercicio**. También puedes iniciar una rutina con el botón de reproducción.
-2. Introduce kilos **por mancuerna**, repeticiones y, si quieres, el RIR. Pulsa **Registrar serie** al terminarla. La aplicación guarda la hora, inicia el descanso y deja preparada la última carga y las últimas repeticiones de ese ejercicio.
+2. Introduce kilos **por mancuerna**, repeticiones y, si quieres, el RIR. Pulsa **Registrar serie** al terminarla. La aplicación guarda la hora, inicia el descanso y deja preparados los valores para la siguiente serie.
 3. Pulsa una serie para corregirla o eliminarla. Toca la foto para ampliar la imagen y ver la descripción. Para cambiar el nombre del entrenamiento, toca el lápiz del título.
 4. Pulsa **Finalizar** y **Finalizar y guardar**. En **Historial** puedes abrir el detalle de cada sesión y repetir sus ejercicios sin duplicar las series. En **Récords**, toca una marca para ver la sesión original.
+
+En **Ejercicios → Core** encontrarás 14 ejercicios. Para las planchas, el barco y el hollow hold, introduce los **segundos** que mantuviste la postura. En la plancha lateral anota el tiempo por lado. Para los crunches, las elevaciones de piernas, los giros rusos, los escaladores y el bird dog, anota las repeticiones.
 
 En **Ajustes → Descanso entre series** puedes cambiar el descanso de 90 segundos, desactivarlo o elegir **Personalizado** y guardar minutos y segundos. El cambio se aplica a partir de la próxima serie. El contador conserva la hora de fin aunque cambies de pantalla. El aviso al terminar depende de que la app esté activa y el dispositivo admita vibración.
 
@@ -30,7 +32,7 @@ Instala Forza en el iPhone y en el Apple Watch enlazado con watchOS 10 o posteri
 *Capturas del simulador de Apple Watch con datos de ejemplo.*
 
 1. Al empezar desde el iPhone, Forza intenta iniciar la misma sesión en el reloj. También puedes pulsar **Empezar** directamente en el reloj. Acepta los permisos de Salud para guardar entrenamientos y leer el pulso y la energía activa en el reloj.
-2. Pulsa **Elegir ejercicio** y elige un grupo muscular y un ejercicio. Toca el peso o las repeticiones para ajustarlos con la corona o los botones. Indica los kg de una mancuerna y, cuando corresponda, las repeticiones por lado. Si usas tu peso corporal, introduce solo el lastre.
+2. Pulsa **Elegir ejercicio** y elige un grupo muscular y un ejercicio. Toca el peso, las repeticiones o los segundos para ajustarlos con la corona o los botones. Indica los kg de una mancuerna y, cuando corresponda, las repeticiones por lado. Si usas tu peso corporal, introduce solo el lastre.
 3. Pulsa **+ Serie 1** para registrarla. El reloj mantiene los valores para la siguiente serie. Toca el lápiz y elige una serie para corregirla. **Nuevo ejercicio** abre el catálogo y la lista de ejercicios de la sesión. Desliza hacia la izquierda para consultar **tiempo, pulsaciones, calorías activas y volumen**. Una raya indica que falta una lectura.
 4. Vuelve a la primera pantalla y desplázate hasta **Finalizar**. Elige **Guardar** o **Descartar**. Puedes acabar también desde el iPhone. Si el reloj se hizo cargo de la sesión, él la guarda en Salud como [entrenamiento de fuerza tradicional](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype/traditionalstrengthtraining). En caso contrario, lo hace el iPhone con tu permiso.
 
@@ -153,15 +155,16 @@ Las series con identificadores distintos se conservan. Si editas el mismo regist
 
 - Dos mancuernas de 12 kg y 10 repeticiones se anotan como **12 kg × 10** y aportan **240 kg** de volumen. En ejercicios unilaterales indica las repeticiones por lado. El cálculo incluye ambos lados. En el curl alterno se cuenta una mancuerna por repetición de cada brazo.
 - En ejercicios de peso corporal, 0 kg significa sin lastre. Solo se suma la carga externa. Las repeticiones con 0 kg tienen su propio récord.
+- En las posturas isométricas, Forza guarda la mayor duración para cada lastre, incluso con 0 kg. Estas series no suman volumen ni tienen RIR.
 - El RIR expresa las repeticiones que crees que aún podrías hacer. Un cero registrado se distingue de un campo vacío. El RIR no altera los récords.
 - Se calculan el peso máximo por mancuerna, las mejores repeticiones a cada peso, el mayor volumen por ejercicio en una sesión y el mayor volumen de una sesión completa. Las sesiones abiertas también cuentan. El trofeo identifica una primera marca o una mejora en el momento de hacer la serie.
 - Para 2–10 repeticiones con mancuernas, la [fórmula de Epley](https://pmc.ncbi.nlm.nih.gov/articles/PMC13198847/) estima la 1RM como `kg × (1 + repeticiones / 30)`. Una sola repetición cuenta por su carga real. La app omite la estimación en series más largas y ejercicios de peso corporal. El resultado es orientativo.
 
 ## Catálogo
 
-Los 48 ejercicios se definen en [src/catalog.ts](src/catalog.ts). El buscador acepta nombres coloquiales y palabras sin tildes. Las variantes tienen marcas independientes. Para la terminología se consultaron la [biblioteca de MuscleWiki](https://musclewiki.com/es-es/exercises), los [ejercicios con mancuernas de Vitónica](https://www.vitonica.com/entrenamiento/31-ejercicios-mancuernas-para-entrenar-todo-tu-cuerpo), la [guía de pájaros](https://www.vitonica.com/musculacion/guia-para-principiantes-xxix-elevaciones-laterales-tronco-inclinado-hacia-adelante-o-pajaro), la [sentadilla a una pierna en Strength Level](https://strengthlevel.es/estandares-de-fuerza/sentadilla-a-una-pierna/lb) y [Fit Generation](https://fitgeneration.es/rutina-pierna-completa/).
+Los 60 ejercicios se definen en [src/catalog.ts](src/catalog.ts). El buscador acepta nombres coloquiales y palabras sin tildes. Las variantes tienen marcas independientes. Para la terminología se consultaron la [biblioteca de MuscleWiki](https://musclewiki.com/es-es/exercises), los [ejercicios con mancuernas de Vitónica](https://www.vitonica.com/entrenamiento/31-ejercicios-mancuernas-para-entrenar-todo-tu-cuerpo), la [guía de pájaros](https://www.vitonica.com/musculacion/guia-para-principiantes-xxix-elevaciones-laterales-tronco-inclinado-hacia-adelante-o-pajaro), la [sentadilla a una pierna en Strength Level](https://strengthlevel.es/estandares-de-fuerza/sentadilla-a-una-pierna/lb) y [Fit Generation](https://fitgeneration.es/rutina-pierna-completa/).
 
-Las imágenes de [public/images](public/images) son ilustraciones generadas con la herramienta integrada `image_gen`. Sirven para reconocer los movimientos y pueden contener imprecisiones de postura o agarre. Los [prompts originales](docs/imagenes.md) incluyen las ocho láminas de ejercicios y las dos imágenes de portada y rutinas.
+Las imágenes de [public/images](public/images) son ilustraciones generadas con la herramienta integrada `image_gen`. Sirven para reconocer los movimientos y pueden contener imprecisiones de postura o agarre. Los [prompts originales](docs/imagenes.md) incluyen las diez láminas de ejercicios y las dos imágenes de portada y rutinas.
 
 ## Verificación
 

@@ -556,6 +556,13 @@ select {
 .chips::-webkit-scrollbar {
   display: none;
 }
+exercise-list .chips {
+  flex-wrap: wrap;
+}
+.panel exercise-list .chips {
+  gap: 6px;
+  padding: 14px 0;
+}
 .chips button {
   border: 1px solid var(--line);
   font-size: 13px;
@@ -782,6 +789,9 @@ set-form {
   width: 100%;
   font-variant-numeric: tabular-nums;
 }
+.set-row.timed {
+  grid-template-columns: 0.9fr 1fr 1fr 1.3fr 20px;
+}
 .set-row > span:first-child {
   display: flex;
   gap: 6px;
@@ -808,6 +818,9 @@ set-form {
   display: grid;
   grid-template-columns: 1fr 1fr 0.58fr;
   gap: 12px;
+}
+.fields.timed {
+  grid-template-columns: 1fr 1fr;
 }
 .fields label {
   color: #b4b4bf;
@@ -1206,6 +1219,10 @@ dialog::backdrop {
   :root {
     --gutter: 18px;
     --radius: 15px;
+  }
+  exercise-list .chips button {
+    font-size: 12px;
+    padding: 0 10px;
   }
   nav {
     position: fixed;

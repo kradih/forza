@@ -74,7 +74,7 @@ test('Switch language during a workout and preserve logged sets, numbers and cus
 test('Exercise search keeps the current filter and matches both languages', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Exercises').click();
-  await expect(page.locator('.library button')).toHaveCount(48);
+  await expect(page.locator('.library button')).toHaveCount(60);
   await button(page, 'Shoulders').click();
   await page.getByRole('searchbox').fill('pajaros');
   await expect(page.locator('.library button')).toHaveCount(1);

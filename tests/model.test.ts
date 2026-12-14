@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { catalog, matches } from '../src/catalog.ts';
+import { catalog, exercises, matches } from '../src/catalog.ts';
 import {
   backupSchema,
   compute,
@@ -31,8 +31,9 @@ function backup(...sets: Series[]) {
 }
 
 test('Catálogo e imágenes únicas y buscador sin tildes', () => {
-  assert.equal(new Set(catalog.map((e) => e.id)).size, 48);
-  assert.equal(new Set(catalog.map((e) => e.image)).size, 48);
+  assert.equal(catalog.length, 60);
+  assert.equal(new Set(catalog.map((e) => e.id)).size, catalog.length);
+  assert.equal(new Set(catalog.map((e) => e.image)).size, catalog.length);
   for (const e of catalog) assert.equal(readFileSync('public/' + e.image).toString('ascii', 8, 12), 'WEBP');
   for (const term of [
     'pajaros',
@@ -51,6 +52,53 @@ test('Catálogo e imágenes únicas y buscador sin tildes', () => {
     );
   }
   backupSchema.parse(empty());
+});
+
+test('Core reúne las variantes y conserva el crunch y los giros rusos del diario', () => {
+  const core = catalog.filter((e) => e.group === 'core');
+  assert.equal(core.length, 14);
+  for (const term of ['core', 'abs', 'abdomen', 'abdominales']) {
+    assert.deepEqual(
+      catalog.filter((e) => matches(e, term)),
+      core,
+    );
+  }
+  for (const [term, id] of Object.entries({
+    'planchas normales': 'plancha',
+    'planchas laterales': 'plancha-lateral',
+    'side plank': 'plancha-lateral',
+    'crunches normales': 'crunch',
+    'encogimiento abdominal': 'crunch',
+    'crunches laterales': 'crunch-lateral',
+    'elevaciones de piernas': 'elevacion-piernas',
+    'boat pose': 'barco',
+    'giros rusos': 'ruso',
+  })) {
+    assert.ok(matches(exercises[id], term), term);
+  }
+  assert.deepEqual(
+    core.filter((e) => e.unit === 'seconds').map((e) => e.id),
+    ['plancha', 'plancha-lateral', 'plancha-alta', 'plancha-inversa', 'barco', 'hollow'],
+  );
+  assert.ok(exercises['plancha-lateral'].perSide);
+  assert.equal(volume(entry('1', 5, 8, 'crunch-lateral')), 80);
+});
+
+test('Los segundos se conservan al importar y dan récords por lastre sin sumar volumen ni 1RM', () => {
+  const hold = (id: string, kg: number, seconds: number) => entry(id, kg, seconds, 'plancha-lateral');
+  const data = backup(hold('1', 0, 60), hold('2', 5, 8), hold('3', 5, 6), hold('4', 5, 12));
+  data.sessions[0].exercises = ['plancha-lateral'];
+  const { sessions } = backupSchema.parse(JSON.parse(JSON.stringify(data)));
+  const { records, medals } = compute(sessions);
+  const record = records.get('plancha-lateral')!;
+  assert.equal(record.bestByWeight.get(0)?.value, 60);
+  assert.equal(record.bestByWeight.get(5)?.value, 12);
+  assert.equal(record.volume, undefined);
+  assert.equal(record.max, undefined);
+  assert.deepEqual(medals.get('1'), ['duration']);
+  assert.deepEqual(medals.get('2'), ['weight', 'duration']);
+  assert.ok(!medals.has('3'));
+  assert.deepEqual(medals.get('4'), ['duration']);
 });
 
 test('El volumen pondera implementos y lados, sin duplicar la carga del curl alterno', () => {
@@ -79,8 +127,8 @@ test('Récords independientes por sesión, peso y ejercicio, incluso tras correc
   const r = records.get('press')!;
   assert.equal(r.kg?.value, 13);
   assert.equal(r.max?.value, 16.9);
-  assert.equal(r.reps.get(12)?.value, 12);
-  assert.equal(r.reps.get(13)?.value, 9);
+  assert.equal(r.bestByWeight.get(12)?.value, 12);
+  assert.equal(r.bestByWeight.get(13)?.value, 9);
   assert.equal(r.volume?.value, 522);
   assert.ok(!medals.has('2'));
   assert.deepEqual(medals.get('5'), ['repetitions', 'volume']);
@@ -110,7 +158,7 @@ test('Importar rechaza estructuras inválidas sin descartar los RIR de cero', ()
   }
 });
 
-test('All 48 exercises have bilingual names and cues, with searchable names in either language', () => {
+test('All exercises have bilingual names and cues, with searchable names in either language', () => {
   for (const exercise of catalog) {
     for (const language of ['en', 'es'] as const) {
       assert.ok(exercise.name[language].trim());

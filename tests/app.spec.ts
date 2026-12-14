@@ -62,7 +62,7 @@ test('sesión, RIR, edición, recarga, descanso, historial, récords y sugerenci
 test('catálogo, filtros y creación de una rutina', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Ejercicios').click();
-  await expect(page.locator('.library button')).toHaveCount(48);
+  await expect(page.locator('.library button')).toHaveCount(60);
   await page.getByRole('searchbox').fill('pajaros');
   await expect(page.locator('.library button')).toHaveCount(1);
   await page.locator('.library button').click();
@@ -87,6 +87,58 @@ test('catálogo, filtros y creación de una rutina', async ({ page }) => {
   await expect(page.locator('button.set-row')).toHaveCount(0);
 });
 
+test('Core permite registrar, editar y consultar los segundos por lado', async ({ page }) => {
+  const click = (name: string) => button(page, name).click();
+  await page.goto('/');
+  await click('Ejercicios');
+  await expect(button(page, 'Core')).toBeInViewport({ ratio: 1 });
+  await click('Core');
+  await expect(page.locator('.library button')).toHaveCount(14);
+  await page.getByRole('searchbox').fill('side plank');
+  await expect(page.locator('.library button')).toHaveCount(1);
+  await page.locator('.library button').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveAccessibleName('Plancha lateral');
+  await expect(dialog).toContainText('segundos');
+  await click('Empezar con este ejercicio');
+  const seconds = page.getByLabel('Segundos por lado', { exact: true });
+  await expect(page.getByLabel('RIR', { exact: true })).toHaveCount(0);
+  await seconds.fill('0');
+  await click('Registrar serie');
+  await expect(page.getByRole('alert')).toContainText('segundos');
+  await page.getByLabel('Peso en kg').fill('5');
+  await seconds.fill('30');
+  await click('Registrar serie');
+  await expect(page.locator('.summary')).toContainText('0 kg');
+  await expect(page.locator('.previous')).toContainText('30 s / lado');
+  await click('Editar serie 1');
+  await expect(dialog).toContainText('Duración');
+  await dialog.getByLabel('Segundos por lado', { exact: true }).fill('45');
+  await click('Guardar cambios');
+  await page.reload();
+  await expect(seconds).toHaveValue('45');
+  await click('Añadir ejercicio');
+  await expect(button(page, 'Core')).toBeInViewport({ ratio: 1 });
+  await click('Core');
+  await expect(dialog.locator('.choices button')).toHaveCount(14);
+  await dialog.getByRole('searchbox').fill('crunch lateral');
+  await expect(dialog.locator('.choices button')).toHaveCount(1);
+  await dialog.locator('.choices button').click();
+  await expect(page.locator('set-form')).toContainText('Rep. por lado');
+  await page.getByLabel('Repeticiones', { exact: true }).fill('10');
+  await click('Registrar serie');
+  await click('Finalizar');
+  await click('Finalizar y guardar');
+  await click('Volver a inicio');
+  await click('Récords');
+  const plank = page.locator('.records article').filter({ hasText: 'Plancha lateral' });
+  await expect(plank.locator('.rep-row')).toContainText('45 s / lado · 5 kg');
+  await expect(plank).not.toContainText('1RM');
+  await plank.locator('.rep-row').click();
+  await expect(page.locator('#move-plancha-lateral .labels')).toContainText('s / lado');
+  await expect(page.locator('#move-plancha-lateral button.set-row')).toContainText('45');
+});
+
 test('la caché funciona sin red, incluidas las fotos', async ({ page, context }) => {
   await page.goto('/');
   const files: string[] = await page.evaluate(async () => {
@@ -107,6 +159,18 @@ test('la caché funciona sin red, incluidas las fotos', async ({ page, context }
     .toEqual(files.sort());
   await context.setOffline(true);
   await page.reload();
+  await button(page, 'Ejercicios').click();
+  await button(page, 'Core').click();
+  const photos = page.locator('.library img');
+  await expect(photos).toHaveCount(14);
+  await photos.evaluateAll(async (images: HTMLImageElement[]) => {
+    for (const img of images) {
+      img.loading = 'eager';
+      await img.decode();
+      if (img.naturalWidth !== 508 || img.naturalHeight !== 508) throw new Error(img.src);
+    }
+  });
+  await button(page, 'Entrenar').click();
   await button(page, 'Iniciar Pierna').click();
   await expect(page.locator('.move img').first()).toHaveJSProperty('complete', true);
   expect(

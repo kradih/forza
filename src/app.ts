@@ -128,7 +128,7 @@ export class App {
     Array.from(this.db.stats().records, ([id, r]) => ({
       ...r,
       exercise: exercises[id],
-      weights: Array.from(r.reps.entries()).sort((a, b) => b[0] - a[0]),
+      weights: Array.from(r.bestByWeight.entries()).sort((a, b) => b[0] - a[0]),
     }))
       .filter((r) => matches(r.exercise, this.query()))
       .sort((a, b) => b.last.at - a.last.at),

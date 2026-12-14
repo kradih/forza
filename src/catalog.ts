@@ -2,7 +2,7 @@ import { en } from './i18n/en.ts';
 import { es } from './i18n/es.ts';
 
 type Localized = { en: string; es: string };
-type Group = 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'legs' | 'calves' | 'glutes' | 'abs';
+type Group = 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'legs' | 'calves' | 'glutes' | 'core';
 
 export interface Exercise {
   id: string;
@@ -10,6 +10,7 @@ export interface Exercise {
   group: Group;
   weights: 0 | 1 | 2;
   perSide: boolean;
+  unit: 'reps' | 'seconds';
   aliases: string;
   cue: Localized;
   image: string;
@@ -23,6 +24,7 @@ type Row = [
   aliases: string,
   cue: Localized,
   perSide?: boolean,
+  unit?: Exercise['unit'],
 ];
 
 const sheets: Record<string, Row[]> = {
@@ -544,10 +546,10 @@ const sheets: Record<string, Row[]> = {
     ],
     [
       'crunch',
-      { en: 'Abdominal crunch', es: 'Encogimiento abdominal' },
-      'abs',
+      { en: 'Abdominal crunch', es: 'Crunch abdominal' },
+      'core',
       0,
-      'crunch abdominales core crunches',
+      'encogimiento abdominal crunches normales clasicos standard regular',
       {
         en: 'Lie on your back and lift your shoulders off the floor.',
         es: 'Tumbado boca arriba, despega los hombros del suelo.',
@@ -556,9 +558,9 @@ const sheets: Record<string, Row[]> = {
     [
       'ruso',
       { en: 'Russian twist', es: 'Giros rusos' },
-      'abs',
+      'core',
       1,
-      'russian twist abdominales core obliques',
+      'russian twists oblicuos obliques',
       {
         en: 'Sit down and twist your torso to bring the dumbbell to each side.',
         es: 'Sentado, rota el tronco llevando la mancuerna a cada lado.',
@@ -578,17 +580,170 @@ const sheets: Record<string, Row[]> = {
       true,
     ],
   ],
+  planchas: [
+    [
+      'plancha',
+      { en: 'Forearm plank', es: 'Plancha frontal' },
+      'core',
+      0,
+      'planchas normales clasicas antebrazos codos abdominal isometrica standard elbow planks',
+      {
+        en: 'Rest on your forearms and toes. Keep your elbows under your shoulders and your body straight.',
+        es: 'Apoya los antebrazos y las puntas de los pies. Mantén los codos bajo los hombros y el cuerpo recto.',
+      },
+      false,
+      'seconds',
+    ],
+    [
+      'plancha-lateral',
+      { en: 'Side plank', es: 'Plancha lateral' },
+      'core',
+      0,
+      'planchas laterales oblicuos antebrazo side planks obliques',
+      {
+        en: 'Lie on your side with your elbow under your shoulder. Lift your hips and hold a straight line.',
+        es: 'De lado, apoya el codo bajo el hombro. Eleva la cadera y mantén el cuerpo alineado.',
+      },
+      true,
+      'seconds',
+    ],
+    [
+      'plancha-alta',
+      { en: 'High plank', es: 'Plancha alta' },
+      'core',
+      0,
+      'planchas altas manos brazos extendidos straight arm planks',
+      {
+        en: 'Place your palms under your shoulders. Keep your arms straight and your hips in line with your heels and shoulders.',
+        es: 'Apoya las manos bajo los hombros. Mantén los brazos extendidos y alinea hombros, cadera y talones.',
+      },
+      false,
+      'seconds',
+    ],
+    [
+      'plancha-inversa',
+      { en: 'Reverse plank', es: 'Plancha inversa' },
+      'core',
+      0,
+      'planchas invertidas inversas boca arriba reverse planks',
+      {
+        en: 'Face up with your weight on your palms and heels. Lift your hips and keep your legs straight.',
+        es: 'Boca arriba, apoya las manos y los talones. Eleva la cadera y mantén las piernas estiradas.',
+      },
+      false,
+      'seconds',
+    ],
+    [
+      'barco',
+      { en: 'Boat pose', es: 'Barco' },
+      'core',
+      0,
+      'postura del barco barca navasana yoga v sit hold equilibrio',
+      {
+        en: 'Balance on your sit bones. Lean back, lift both legs into a V and reach forward with both arms.',
+        es: 'Sentado, inclina el tronco hacia atrás y eleva las piernas para formar una V. Extiende los brazos al frente.',
+      },
+      false,
+      'seconds',
+    ],
+    [
+      'hollow',
+      { en: 'Hollow body hold', es: 'Hollow hold' },
+      'core',
+      0,
+      'hollow body posicion hueca banana barquito isometrico',
+      {
+        en: 'Press your lower back into the floor. Lift your shoulders and legs slightly and reach overhead.',
+        es: 'Mantén la zona lumbar pegada al suelo. Eleva un poco los hombros y las piernas y estira los brazos junto a las orejas.',
+      },
+      false,
+      'seconds',
+    ],
+  ],
+  abdominales: [
+    [
+      'crunch-lateral',
+      { en: 'Side crunch', es: 'Crunch lateral' },
+      'core',
+      0,
+      'crunches laterales encogimientos oblicuos oblique crunches',
+      {
+        en: 'Lie on your side with your knees bent. Bring your upper ribs toward your hip, then lower slowly.',
+        es: 'Túmbate de lado con las rodillas flexionadas. Acerca las costillas a la cadera y baja despacio.',
+      },
+      true,
+    ],
+    [
+      'crunch-inverso',
+      { en: 'Reverse crunch', es: 'Crunch inverso' },
+      'core',
+      0,
+      'crunches inversos invertidos encogimiento inferior reverse crunches',
+      {
+        en: 'Lie on your back. Draw your bent knees toward your chest, curling your hips off the floor.',
+        es: 'Boca arriba, acerca las rodillas flexionadas al pecho y despega ligeramente la cadera del suelo.',
+      },
+    ],
+    [
+      'bicicleta',
+      { en: 'Bicycle crunch', es: 'Crunch bicicleta' },
+      'core',
+      0,
+      'crunches cruzados oblicuos pedaleo bicycle crunches cross body obliques',
+      {
+        en: 'Bring one shoulder toward the opposite knee as you extend the other leg. Alternate sides.',
+        es: 'Acerca un hombro a la rodilla contraria mientras estiras la otra pierna. Alterna los lados.',
+      },
+      true,
+    ],
+    [
+      'elevacion-piernas',
+      { en: 'Lying leg raise', es: 'Elevaciones de piernas' },
+      'core',
+      0,
+      'elevacion de piernas tumbado suelo inferiores leg raises lifts',
+      {
+        en: 'Lie on your back and lift both legs together. Lower them slowly, keeping your lower back on the floor.',
+        es: 'Boca arriba, eleva las dos piernas juntas. Bájalas despacio sin despegar la zona lumbar del suelo.',
+      },
+    ],
+    [
+      'escalador',
+      { en: 'Mountain climber', es: 'Escaladores' },
+      'core',
+      0,
+      'escalador rodillas al pecho mountain climbers',
+      {
+        en: 'From a high plank, alternate bringing each knee toward your chest while keeping your hips level.',
+        es: 'Desde la plancha alta, lleva las rodillas al pecho de forma alterna sin balancear la cadera.',
+      },
+      true,
+    ],
+    [
+      'bird-dog',
+      { en: 'Bird dog', es: 'Bird dog' },
+      'core',
+      0,
+      'perro de caza cuadrupedia extension alterna brazo pierna contraria superman bird dogs',
+      {
+        en: 'On all fours, extend one arm and the opposite leg. Keep your hips level, return and switch sides.',
+        es: 'A cuatro patas, extiende un brazo y la pierna contraria sin girar la cadera. Vuelve y cambia de lado.',
+      },
+      true,
+    ],
+  ],
 };
 
 export const catalog: Exercise[] = Object.entries(sheets).flatMap(([sheet, rows]) =>
-  rows.map(([id, name, group, weights, aliases, cue, perSide = false], i) => ({
+  rows.map(([id, name, group, weights, aliases, cue, perSide = false, unit = 'reps'], i) => ({
     id,
     name,
     group,
     weights,
-    aliases,
+    aliases: group === 'core' ? 'abs abdomen abdominales ' + aliases : aliases,
     cue,
     perSide,
+    unit,
     image: 'images/' + sheet + '-' + i + '.webp',
   })),
 );

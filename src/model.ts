@@ -13,6 +13,7 @@ const setSchema = z.object({
   exercise: code,
   at: time,
   kg: z.number().min(0).max(9999),
+  // The v1 journal and watch share this count. The exercise fixes its unit for all sets.
   reps: z.int().min(1).max(9999),
   rir: z.int().min(0).max(10).nullable(),
 });
@@ -233,6 +234,7 @@ export const setsOf = (s: Session, id?: string) =>
 export const decimal = (n: number) => Math.round(n * 100) / 100;
 export function volume(t: Series) {
   const e = exercises[t.exercise];
+  if (e.unit === 'seconds') return 0;
   return decimal(t.kg * t.reps * (e.weights || 1) * (e.perSide ? 2 : 1));
 }
 export function total(sets: Series[]) {
@@ -240,7 +242,8 @@ export function total(sets: Series[]) {
 }
 // Epley estimates are per dumbbell. Lastre alone cannot estimate bodyweight 1RM.
 export function estimate(t: Series) {
-  if (!exercises[t.exercise].weights || !t.kg || t.reps > 10) return 0;
+  const e = exercises[t.exercise];
+  if (e.unit === 'seconds' || !e.weights || !t.kg || t.reps > 10) return 0;
   return t.reps === 1 ? t.kg : Math.round(t.kg * (1 + t.reps / 30) * 10) / 10;
 }
 export interface Mark {
@@ -252,10 +255,10 @@ export interface Records {
   kg?: Mark;
   max?: Mark;
   volume?: Mark;
-  reps: Map<number, Mark>;
+  bestByWeight: Map<number, Mark>;
   last: Series;
 }
-export type Medal = 'weight' | 'oneRepMax' | 'repetitions' | 'volume';
+export type Medal = 'weight' | 'oneRepMax' | 'repetitions' | 'duration' | 'volume';
 export function compute(sessions: Session[]) {
   const records = new Map<string, Records>();
   const medals = new Map<string, Medal[]>();
@@ -266,7 +269,7 @@ export function compute(sessions: Session[]) {
     .sort((a, b) => byTime(a.set, b.set));
   for (const { session, set } of timeline) {
     const { at, kg, exercise, reps, id } = set;
-    const r: Records = records.get(exercise) ?? { reps: new Map(), last: set };
+    const r: Records = records.get(exercise) ?? { bestByWeight: new Map(), last: set };
     const pr: Medal[] = [];
     function beat(name: Medal, value: number, prev?: Mark) {
       if (value <= (prev?.value ?? 0)) return prev;
@@ -275,7 +278,8 @@ export function compute(sessions: Session[]) {
     }
     r.kg = beat('weight', kg, r.kg);
     r.max = beat('oneRepMax', estimate(set), r.max);
-    r.reps.set(kg, beat('repetitions', reps, r.reps.get(kg))!);
+    const metric = exercises[exercise].unit === 'seconds' ? 'duration' : 'repetitions';
+    r.bestByWeight.set(kg, beat(metric, reps, r.bestByWeight.get(kg))!);
     const key = session + '/' + exercise;
     const sum = decimal((totals.get(key) ?? 0) + volume(set));
     totals.set(key, sum);

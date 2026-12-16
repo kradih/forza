@@ -93,6 +93,8 @@ test('Los segundos se conservan al importar y dan récords por lastre sin sumar 
   const record = records.get('plancha-lateral')!;
   assert.equal(record.bestByWeight.get(0)?.value, 60);
   assert.equal(record.bestByWeight.get(5)?.value, 12);
+  assert.equal(record.mostReps.id, '1');
+  assert.equal(record.heaviest.id, '4');
   assert.equal(record.volume, undefined);
   assert.equal(record.max, undefined);
   assert.deepEqual(medals.get('1'), ['duration']);
@@ -145,6 +147,21 @@ test('Récords independientes por sesión, peso y ejercicio, incluso tras correc
   assert.equal(compute([a, b]).records.get('press')?.volume?.value, 480);
   assert.equal(compute([a]).records.get('remo1')?.volume?.value, 112);
 });
+test('Cada récord conserva su serie y desempata por el otro valor', () => {
+  const a = backup(entry('1', 18, 5), entry('2', 10, 15), entry('3', 40, 20, 'remo1')).sessions[0];
+  const b = { ...backup(entry('4', 12.5, 15), entry('5', 18, 8)).sessions[0], id: 'b' };
+  const press = () => compute([b, a]).records.get('press')!;
+  assert.equal(press().mostReps.id, '4');
+  assert.equal(press().heaviest.id, '5');
+  b.sets[0].reps = 12;
+  b.sets[1].deleted = true;
+  assert.equal(press().mostReps.id, '2');
+  assert.equal(press().heaviest.id, '1');
+  a.deleted = true;
+  assert.equal(press().mostReps.id, '4');
+  assert.equal(press().heaviest.id, '4');
+});
+
 test('La fusión conserva series simultáneas y las eliminaciones sobreviven a copias antiguas', () => {
   const a = backup(entry('1'), entry('2'));
   const b = backup(entry('1'), entry('3', 15, 12, 'remo1'));

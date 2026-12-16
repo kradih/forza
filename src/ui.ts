@@ -57,7 +57,9 @@ import {
 } from '@lucide/angular';
 import { catalog, equipment, groups, matches, type Exercise } from './catalog';
 import { I18n } from './i18n';
+import { Journal } from './journal';
 import { type Series } from './model';
+import { RepeatStep } from './repeat-step';
 import { Stopwatch } from './stopwatch';
 
 const icons = {
@@ -178,13 +180,62 @@ export class ExerciseList {
 export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
 
 @Component({
+  selector: 'exercise-records',
+  imports: [Icon],
+  template: `
+    @let ui = i18n.text();
+    @let e = exercise();
+    @if (phone && db.stats().records.get(e.id); as best) {
+      <dl class="exercise-records" [attr.aria-label]="ui.personalRecords">
+        <div>
+          <dt>
+            <ui-icon name="trophy" [size]="14" />{{ e.unit === 'seconds' ? ui.mostSeconds : ui.mostReps }}
+          </dt>
+          <dd>
+            <b>{{ count(best.mostReps.reps) }}</b> · {{ weight(best.mostReps.kg) }}
+          </dd>
+        </div>
+        @if (best.heaviest.kg > 0) {
+          <div>
+            <dt><ui-icon name="trophy" [size]="14" />{{ e.weights ? ui.maxWeight : ui.maxLoad }}</dt>
+            <dd>
+              <b>{{ weight(best.heaviest.kg) }}</b> · {{ count(best.heaviest.reps) }}
+            </dd>
+          </div>
+        }
+      </dl>
+    }
+  `,
+})
+export class ExerciseRecords {
+  readonly exercise = input.required<Exercise>();
+  readonly db = inject(Journal);
+  readonly i18n = inject(I18n);
+  // Use the short screen edge so rotating a phone keeps its records visible.
+  readonly phone = matchMedia('(any-pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+
+  count(n: number) {
+    const ui = this.i18n.text();
+    const e = this.exercise();
+    if (e.unit === 'seconds') return n + ' ' + (e.perSide ? ui.sideSeconds : 's');
+    return e.perSide ? n + ' ' + ui.repsPerSide.toLowerCase() : ui.repCount(n);
+  }
+
+  weight(kg: number) {
+    if (!this.exercise().weights && !kg) return this.i18n.text().unweighted;
+    return (this.exercise().weights ? '' : '+') + this.i18n.num(kg) + ' kg';
+  }
+}
+
+@Component({
   selector: 'set-form',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, RepeatStep, ExerciseRecords],
   template: `
     @let ui = i18n.text();
     @let timed = exercise().unit === 'seconds';
     @let durationLabel = exercise().perSide ? ui.secondsPerSide : ui.seconds;
     <form (ngSubmit)="submit()" novalidate>
+      <exercise-records [exercise]="exercise()" />
       @if (previous(); as p) {
         @if (!edit()) {
           <small class="previous"
@@ -209,7 +260,7 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
               [(ngModel)]="kg"
               (focus)="$any($event.target).select()"
             />
-            <button type="button" [attr.aria-label]="ui.moreWeight" (click)="step('kg', 0.5)">
+            <button type="button" [attr.aria-label]="ui.moreWeight" (repeatStep)="step('kg', 0.5)">
               <ui-icon name="plus" [size]="16" />
             </button>
           </span>
@@ -239,7 +290,7 @@ export type Values = Pick<Series, 'kg' | 'reps' | 'rir'>;
               type="button"
               [attr.aria-label]="timed ? ui.moreSeconds : ui.moreReps"
               [disabled]="!!stopwatch?.running"
-              (click)="step('reps', 1)"
+              (repeatStep)="step('reps', 1)"
             >
               <ui-icon name="plus" [size]="16" />
             </button>
@@ -342,7 +393,7 @@ export class SetForm {
     if (field === 'reps' && this.stopwatch?.active) this.manualCount(String(this.stopwatch.seconds()));
     const current = Number(this[field].replace(',', '.')) || 0;
     this[field] = this.i18n.inputValue(
-      Math.max(field === 'kg' ? 0 : 1, Math.round((current + delta) * 100) / 100),
+      Math.min(9999, Math.max(field === 'kg' ? 0 : 1, Math.round((current + delta) * 100) / 100)),
     );
   }
   submit() {

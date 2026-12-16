@@ -141,6 +141,13 @@ final class WatchTraining: NSObject, ObservableObject {
         WKInterfaceDevice.current().play(.success)
     }
 
+    func adjustRest(_ action: Workout.RestAction, for setID: String) {
+        guard var entry = workout, entry.adjustRest(action, for: setID) else { return }
+        workout = entry
+        commit()
+        WKInterfaceDevice.current().play(.click)
+    }
+
     private func receive(_ packet: WorkoutPacket) {
         guard let current = workout, current.active, packet.workout.id == current.id else { return }
         let merged = current.merging(packet.workout)

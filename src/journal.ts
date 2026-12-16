@@ -24,6 +24,7 @@ export class Journal {
   private readonly folder = new Folder();
   private readonly tabs = new BroadcastChannel('forza');
   private device = '';
+  private restUpdated = 0;
   private pending?: number;
   private retry = false;
   readonly supported = folderSupported;
@@ -94,6 +95,7 @@ export class Journal {
       }
       this.rest.set(Number(localStorage.getItem('forza-rest') ?? 90));
       this.until.set(Number(localStorage.getItem('forza-until') ?? 0));
+      this.restUpdated = Number(localStorage.getItem('forza-rest-updated') ?? 0);
       this.ready.set(true);
     } catch {
       this.storageFailure.set('openError');
@@ -122,6 +124,21 @@ export class Journal {
     } catch {
       this.writeError();
     }
+  }
+  private rememberRestUpdate(updated: number) {
+    this.restUpdated = updated;
+    try {
+      localStorage.setItem('forza-rest-updated', String(updated));
+    } catch {
+      this.writeError();
+    }
+  }
+  restForWatch(last: { id: string; at: number }, until?: number) {
+    // Reconnecting alone must not make an older timer look like a new edit.
+    if (until !== undefined || this.restUpdated < last.at) {
+      this.rememberRestUpdate(Math.max(last.at + 1, this.restUpdated + 1, Date.now()));
+    }
+    return { setID: last.id, until: until ?? this.until(), updated: this.restUpdated };
   }
   private writeError() {
     this.storageFailure.set('writeError');
@@ -153,19 +170,25 @@ export class Journal {
     else patch.routines.push(item);
     if (this.combine(patch)) this.changed(patch);
   }
-  async receiveWatch(session: Session, rest?: { setID: string; until: number }) {
+  async receiveWatch(session: Session, rest?: { setID: string; until: number; updated: number }) {
     const patch: Backup = { version: 1, sessions: [session], routines: [], pain: [], foods: [], weights: [] };
     const previous = this.sessions().find((s) => !s.end);
-    if (!this.combine(patch)) return this.persist(this.data());
+    const changed = this.combine(patch);
     const active = this.sessions().find((s) => !s.end);
     if (active?.id === session.id) {
       const last = setsOf(active).at(-1);
-      // Replayed packets and edits must not restart a rest the user already skipped.
-      if (previous?.id !== session.id || setsOf(previous).at(-1)?.id !== last?.id) {
-        this.setUntil(rest && rest.setID === last?.id && rest.until > Date.now() ? rest.until : 0);
+      const newSet = previous?.id !== session.id || setsOf(previous).at(-1)?.id !== last?.id;
+      // Rest edits travel independently of sets. Ignore replays, including after a reload.
+      const earlier = rest && rest.updated === this.restUpdated && rest.until < this.until();
+      if (rest && rest.setID === last?.id && (newSet || rest.updated > this.restUpdated || earlier)) {
+        this.setUntil(rest.until > Date.now() ? rest.until : 0);
+        this.rememberRestUpdate(rest.updated);
+      } else if (newSet) {
+        this.setUntil(0);
+        this.rememberRestUpdate(0);
       }
     } else if (previous?.id === session.id) this.setUntil(0);
-    return this.changed(patch);
+    return changed ? this.changed(patch) : this.persist(this.data());
   }
   private changed(patch: Backup) {
     const key = 'forza-pending-' + uuid();

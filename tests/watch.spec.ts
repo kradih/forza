@@ -10,6 +10,7 @@ test('Watch sets, live readings and final report share one journal entry without
     const listeners = new Map<string, (event: unknown) => void>();
     const sent: { json: string; start: boolean }[] = [];
     let snapshot = { inbox: {}, reports: {} };
+    let activeWorkout: Session;
     let watchStatus = 'ready';
     const promises = (names: string[]) => names.map((name) => ({ name, rtype: 'promise' }));
     Object.assign(window, {
@@ -58,6 +59,12 @@ test('Watch sets, live readings and final report share one journal entry without
         watchStatus = 'offline';
         listeners.get('changed')!({});
       },
+      watchRest(until: number, updated: number, token: string, fromPhone = false) {
+        const base: Session = fromPhone ? JSON.parse(sent.at(-1)!.json) : activeWorkout;
+        const rest = { setID: base.sets.at(-1)!.id, until, updated };
+        snapshot.inbox = { [base.id]: { token, workout: { ...base, rest } } };
+        listeners.get('changed')!({});
+      },
       watchEvent(done: boolean) {
         const session: Session = JSON.parse(sent[0].json);
         const at = Date.now();
@@ -68,6 +75,11 @@ test('Watch sets, live readings and final report share one journal entry without
           updated: at,
           rest: done ? undefined : { setID: 'watch-set', until: at + 135000, updated: at },
           sets: [{ id: 'watch-set', at, updated: at, deleted: false, exercise: 'press', kg: 12.5, reps: 10 }],
+        };
+        activeWorkout = {
+          ...workout,
+          end: workout.end ?? null,
+          sets: workout.sets.map((set) => ({ ...set, rir: null })),
         };
         snapshot = {
           reports: {
@@ -111,10 +123,23 @@ test('Watch sets, live readings and final report share one journal entry without
   await expect.poll(() => page.evaluate(() => localStorage.getItem('receipt'))).toBe('live');
   await expect(page.getByRole('timer')).toContainText(/02:1[0-5]/);
   const until = await page.evaluate(() => Number(localStorage.getItem('forza-until')));
+  const receiveRest = async (until: number, updated: number, token: string, fromPhone = false) => {
+    await page.evaluate(
+      (args) => Reflect.get(window, 'watchRest')(...args),
+      [until, updated, token, fromPhone],
+    );
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('receipt'))).toBe(token);
+  };
+  const stamp = until - 135000;
+  await receiveRest(until + 15000, stamp + 1, 'extended');
+  await expect(page.getByRole('timer')).toContainText(/02:(30|2\d)/);
+  await receiveRest(until, stamp, 'replayed');
+  expect(await page.evaluate(() => Number(localStorage.getItem('forza-until')))).toBe(until + 15000);
   await button('+15 s').click();
-  expect((await lastSent()).rest).toMatchObject({ setID: 'watch-set', until: until + 15000 });
+  expect((await lastSent()).rest).toMatchObject({ setID: 'watch-set', until: until + 30000 });
   await button('Omitir').click();
   expect((await lastSent()).rest).toMatchObject({ setID: 'watch-set', until: 0 });
+  await receiveRest(until + 15000, stamp + 1, 'stale');
   await expect(page.getByRole('timer')).toHaveCount(0);
   await page.evaluate(() => Reflect.get(window, 'pulse')());
   await expect(page.locator('.vitals')).toContainText('137 ppm');
@@ -131,6 +156,8 @@ test('Watch sets, live readings and final report share one journal entry without
   await button('Cerrar').click();
   await expect.poll(nativeRest).toBe('0');
   await expect(page.getByRole('timer')).toBeVisible();
+  await receiveRest(0, sent.rest.updated + 1, 'skipped', true);
+  await expect(page.getByRole('timer')).toHaveCount(0);
   await page.evaluate(() => Reflect.get(window, 'watchEvent')(true));
   await expect(page.locator('.vitals')).toContainText('Guardado en Salud');
   await expect(page.locator('.vitals')).toContainText('129 ppm');

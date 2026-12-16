@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 extension Color {
     static let forza = Color(red: 1, green: 0.38, blue: 0.18)
@@ -235,6 +236,9 @@ private struct SetPage: View {
 
 private struct NumberPicker: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @GestureState private var pressing = false
+    @State private var repeated = false
     let title: String
     @Binding var value: Double
     let step: Double
@@ -248,14 +252,37 @@ private struct NumberPicker: View {
                     .accessibilityLabel(localized("Reducir", "Decrease")).frame(width: 40)
                 Text(value.formatted()).font(.title2.bold().monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.55).frame(maxWidth: .infinity)
-                Button { value = min(9999, value + step) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel(localized("Aumentar", "Increase")).frame(width: 40)
+                Button {
+                    if !repeated { increase() }
+                    repeated = false
+                } label: { Image(systemName: "plus") }
+                .accessibilityLabel(localized("Aumentar", "Increase")).frame(width: 40)
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: .infinity, maximumDistance: 30)
+                        .updating($pressing) { down, state, _ in state = down }
+                )
+                .task(id: pressing && scenePhase == .active) {
+                    guard pressing, scenePhase == .active else { return }
+                    repeated = false
+                    try? await Task.sleep(for: .milliseconds(400))
+                    var interval = 250
+                    while !Task.isCancelled && value < 9999 {
+                        repeated = true
+                        increase()
+                        try? await Task.sleep(for: .milliseconds(interval))
+                        interval = max(100, interval - 25)
+                    }
+                }
             }
             Button(localized("Listo", "Done")) { dismiss() }.buttonStyle(.borderedProminent)
         }
         .focusable()
         .digitalCrownRotation($value, from: minimum, through: 9999, by: step,
                               sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+    }
+
+    private func increase() {
+        value = min(9999, value + step)
     }
 }
 
@@ -294,6 +321,8 @@ private struct ExercisePicker: View {
 }
 
 private struct Metrics: View {
+    @EnvironmentObject private var training: WatchTraining
+    @Environment(\.dynamicTypeSize) private var textSize
     let workout: Workout
     let values: Readings
 
@@ -303,23 +332,27 @@ private struct Metrics: View {
             let pulse = workout.active ? (recent ? values.bpm : nil) : values.average
             let seconds = max(0, Int((workout.endDate ?? context.date).timeIntervalSince(workout.startDate)))
             let remaining = workout.remainingRest(at: Int64(context.date.timeIntervalSince1970 * 1000))
-            VStack(spacing: remaining > 0 ? 3 : 6) {
-                Label(elapsed(seconds), systemImage: "timer")
-                    .font(.title3.bold().monospacedDigit()).foregroundStyle(Color.forza)
-                if remaining > 0 {
-                    HStack(spacing: 4) {
-                        Label(localized("Descanso", "Rest"), systemImage: "hourglass")
-                            .font(.caption)
-                        Text(elapsed(remaining)).font(.headline.monospacedDigit())
+            VStack(spacing: remaining > 0 ? 4 : 6) {
+                timers(seconds: seconds, remaining: remaining)
+                if remaining > 0, let rest = workout.rest {
+                    HStack(spacing: 5) {
+                        Button { training.adjustRest(.extend, for: rest.setID) } label: {
+                            restLabel("+15 s", color: .mint)
+                        }
+                        .accessibilityLabel(localized("Añadir 15 segundos", "Add 15 seconds"))
+                        Button { training.adjustRest(.skip, for: rest.setID) } label: {
+                            restLabel(localized("Omitir", "Skip"), color: .forza)
+                        }
+                        .accessibilityLabel(localized("Omitir descanso", "Skip rest"))
                     }
-                    .foregroundStyle(.mint)
-                    .accessibilityElement(children: .combine)
+                    .buttonStyle(.plain)
                 }
                 HStack(spacing: 4) {
                     metric(pulse?.formatted() ?? "—", workout.active ? localized("ppm", "bpm")
                            : localized("media", "avg bpm"), "heart.fill", .pink)
                     metric(values.kcal?.formatted() ?? "—", "kcal", "flame.fill", .orange)
                 }
+                .font((remaining > 0 ? Font.title3 : .title2).bold().monospacedDigit())
                 HStack(spacing: 5) {
                     Image(systemName: "dumbbell.fill").foregroundStyle(Color.forza)
                     Text(localized("Volumen", "Volume")).font(.caption2).foregroundStyle(.secondary)
@@ -328,8 +361,39 @@ private struct Metrics: View {
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.65)
-            .padding(.bottom, workout.active ? 16 : 0)
+            .fixedSize(horizontal: false, vertical: remaining > 0 && textSize <= .xLarge)
+            .padding(.bottom, workout.active ? (remaining > 0 ? 10 : 16) : 0)
         }
+    }
+
+    @ViewBuilder
+    private func timers(seconds: Int, remaining: Int) -> some View {
+        let duration = Label(elapsed(seconds), systemImage: "timer").foregroundStyle(Color.forza)
+        let rest = localized("Descanso", "Rest")
+        if remaining > 0 && (WKInterfaceDevice.current().screenBounds.height < 230 || textSize > .xLarge) {
+            HStack(spacing: 8) {
+                duration
+                Label(elapsed(remaining), systemImage: "hourglass").foregroundStyle(.mint)
+                    .accessibilityLabel(rest + " " + elapsed(remaining))
+            }
+            .font(.headline.monospacedDigit())
+        } else {
+            duration.font(.title3.bold().monospacedDigit())
+            if remaining > 0 {
+                HStack(spacing: 4) {
+                    Label(rest, systemImage: "hourglass").font(.caption)
+                    Text(elapsed(remaining)).font(.headline.monospacedDigit())
+                }
+                .foregroundStyle(.mint)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func restLabel(_ title: String, color: Color) -> some View {
+        Text(title).font(.headline).foregroundStyle(color)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(color.opacity(0.2), in: Capsule())
     }
 
     private func elapsed(_ seconds: Int) -> String {
@@ -340,7 +404,7 @@ private struct Metrics: View {
     private func metric(_ value: String, _ unit: String, _ symbol: String, _ color: Color) -> some View {
         VStack(spacing: 2) {
             Label(unit, systemImage: symbol).font(.caption2).foregroundStyle(color)
-            Text(value).font(.title2.bold().monospacedDigit())
+            Text(value)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)

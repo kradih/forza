@@ -45,6 +45,16 @@ struct Workout: Codable, Equatable, Identifiable {
         return Int((rest.until - now + 999) / 1000)
     }
 
+    enum RestAction { case extend, skip }
+
+    mutating func adjustRest(_ action: RestAction, for setID: String, at now: Int64 = Self.now) -> Bool {
+        guard active, let rest, rest.setID == setID, rest.until > now,
+              sets.last(where: { !$0.deleted })?.id == setID else { return false }
+        let until = action == .extend ? rest.until + 15_000 : 0
+        self.rest = RestTimer(setID: setID, until: until, updated: max(now, rest.updated + 1))
+        return true
+    }
+
     mutating func select(_ exercise: String) {
         guard active, !exercises.contains(exercise) else { return }
         exercises.append(exercise)
@@ -100,10 +110,11 @@ struct Workout: Codable, Equatable, Identifiable {
             result.end = max(end ?? 0, other.end ?? 0, result.sets.last?.at ?? start)
         }
         // A timer change and a workout edit can arrive in either order.
+        // If both devices edit in the same millisecond, prefer the earlier deadline (skip wins).
         let lastID = result.sets.last(where: { !$0.deleted })?.id
         result.rest = result.active ? [rest, other.rest].compactMap { $0 }
             .filter { $0.setID == lastID }
-            .max { $0.updated < $1.updated } : nil
+            .max { $0.updated == $1.updated ? $0.until > $1.until : $0.updated < $1.updated } : nil
         return result
     }
 }

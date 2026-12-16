@@ -60,6 +60,94 @@ test('sesión, RIR, edición, recarga, descanso, historial, récords y sugerenci
   await expect(page.locator('button.set-row')).toHaveCount(0);
 });
 
+test('solo el móvil muestra los dos récords de la serie en la sesión, el historial y la ficha', async ({
+  page,
+  isMobile,
+}) => {
+  const click = (name: string) => button(page, name).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await click('Empezar entrenamiento');
+  await click('Añadir ejercicio');
+  await page.getByRole('dialog').getByText('Press de banca plano', { exact: true }).click();
+  const records = page.locator('#move-press .exercise-records');
+  await expect(records).toHaveCount(0);
+  for (const [kg, reps] of [
+    ['12,5', '15'],
+    ['20', '8'],
+  ]) {
+    await page.getByLabel('Peso en kg').fill(kg);
+    await page.getByLabel('Repeticiones', { exact: true }).fill(reps);
+    await click('Registrar serie');
+  }
+  const pairs = ['15 rep. · 12,5 kg', '20 kg · 8 rep.'];
+  if (isMobile) {
+    await expect(records.locator('dt')).toHaveText(['Más repeticiones', 'Peso máximo']);
+    await expect(records.locator('dd')).toHaveText(pairs);
+  } else await expect(records).toHaveCount(0);
+  await page.locator('#move-press .move-head img').click();
+  const detail = page.getByRole('dialog').locator('.exercise-records');
+  if (isMobile) await expect(detail.locator('dd')).toHaveText(pairs);
+  else await expect(detail).toHaveCount(0);
+  await click('Cerrar');
+  await click('Finalizar');
+  await click('Finalizar y guardar');
+  await click('Volver a inicio');
+  await page.getByRole('navigation').getByRole('button', { name: 'Historial' }).click();
+  await page.locator('.history > button').click();
+  await expect(page.locator('#move-press')).toBeVisible();
+  if (isMobile) await expect(records.locator('dd')).toHaveText(pairs);
+  else await expect(records).toHaveCount(0);
+});
+
+test('mantener + acelera el peso y las repeticiones sin añadir otro paso al soltar', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-03-20T12:00:00Z') });
+  await page.goto('/');
+  await button(page, 'Empezar entrenamiento').click();
+  await button(page, 'Añadir ejercicio').click();
+  await page.getByRole('dialog').getByText('Press de banca plano', { exact: true }).click();
+  const kg = page.getByLabel('Peso en kg');
+  const reps = page.getByLabel('Repeticiones', { exact: true });
+  const weight = button(page, 'Subir peso');
+  const count = button(page, 'Más repeticiones');
+  await kg.fill('10');
+  await reps.fill('8');
+  await weight.click();
+  await expect(kg).toHaveValue('10,5');
+  await page.clock.pauseAt(new Date('2026-03-20T12:01:00Z'));
+  await weight.hover();
+  await page.mouse.down();
+  await page.clock.runFor(390);
+  await expect(kg).toHaveValue('10,5');
+  await page.clock.runFor(110);
+  await expect(kg).toHaveValue('11');
+  await page.clock.runFor(1000);
+  await expect(kg).toHaveValue('13,5');
+  await page.clock.runFor(1000);
+  await expect(kg).toHaveValue('18,5');
+  await page.clock.runFor(1000);
+  await expect(kg).toHaveValue('23,5');
+  await page.mouse.up();
+  await page.clock.runFor(500);
+  await expect(kg).toHaveValue('23,5');
+  await expect(reps).toHaveValue('8');
+  const touch = { pointerType: 'touch', isPrimary: true, button: 0 };
+  await count.dispatchEvent('pointerdown', touch);
+  await page.clock.runFor(1000);
+  await expect(reps).toHaveValue('11');
+  await count.dispatchEvent('pointercancel', touch);
+  await page.clock.runFor(1000);
+  await expect(reps).toHaveValue('11');
+  await count.press('Enter');
+  await page.clock.runFor(100);
+  await expect(reps).toHaveValue('12');
+  await reps.fill('9998');
+  await count.dispatchEvent('pointerdown', touch);
+  await page.clock.runFor(1800);
+  await count.dispatchEvent('pointerup', touch);
+  await expect(reps).toHaveValue('9999');
+});
+
 test('catálogo, filtros y creación de una rutina', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Ejercicios').click();
@@ -88,7 +176,7 @@ test('catálogo, filtros y creación de una rutina', async ({ page }) => {
   await expect(page.locator('button.set-row')).toHaveCount(0);
 });
 
-test('Core permite registrar, editar y consultar los segundos por lado', async ({ page }) => {
+test('Core permite registrar, editar y consultar los segundos por lado', async ({ page, isMobile }) => {
   const click = (name: string) => button(page, name).click();
   await page.goto('/');
   await click('Ejercicios');
@@ -118,6 +206,12 @@ test('Core permite registrar, editar y consultar los segundos por lado', async (
   await click('Guardar cambios');
   await page.reload();
   await expect(seconds).toHaveValue('45');
+  if (isMobile) {
+    await expect(page.locator('.exercise-records dd')).toHaveText([
+      '45 s / lado · +5 kg',
+      '+5 kg · 45 s / lado',
+    ]);
+  }
   await click('Añadir ejercicio');
   await expect(button(page, 'Core')).toBeInViewport({ ratio: 1 });
   await click('Core');
@@ -350,6 +444,7 @@ test('El cronómetro de una plancha se pausa, se reanuda y guarda segundos compl
   await click('Empezar entrenamiento');
   await click('Añadir ejercicio');
   await page.getByRole('searchbox').fill('plancha lateral');
+  await expect(page.locator('dialog .choices button')).toHaveCount(1);
   await page.locator('dialog .choices button').click();
   const timer = page.getByRole('timer', { name: 'Cronómetro' });
   const seconds = page.getByLabel('Segundos por lado', { exact: true });

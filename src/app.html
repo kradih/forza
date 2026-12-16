@@ -183,6 +183,9 @@
           </div>
           @if (isOpen) {
             <div class="move-body">
+              @if (s.end) {
+                <exercise-records [exercise]="e" />
+              }
               @if (logged.length) {
                 <div class="set-row labels" [class.timed]="timed">
                   <span>{{ ui.set }}</span><span>{{ ui.time }}</span
@@ -650,6 +653,7 @@
       @case ('exercise') {
         <h2 id="modal-heading">{{ selected.name[lang] }}</h2>
         <img class="detail" [src]="selected.image" [alt]="selected.name[lang]" />
+        <exercise-records [exercise]="selected" />
         <h3>{{ ui[selected.group] }} · {{ ui[equipment(selected)] }}</h3>
         <p>{{ selected.cue[lang] }}</p>
         @if (selected.unit === 'seconds') {

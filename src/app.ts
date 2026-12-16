@@ -23,7 +23,7 @@ import {
   type Series,
   type Session,
 } from './model';
-import { ExerciseList, Icon, SetForm, type Values } from './ui';
+import { ExerciseList, ExerciseRecords, Icon, SetForm, type Values } from './ui';
 
 type Modal =
   | 'settings'
@@ -48,7 +48,17 @@ type Modal =
 
 @Component({
   selector: 'forza-app',
-  imports: [FormsModule, ExerciseList, Icon, SetForm, RatingScale, PainList, Statistics, Nutrition],
+  imports: [
+    FormsModule,
+    ExerciseList,
+    ExerciseRecords,
+    Icon,
+    SetForm,
+    RatingScale,
+    PainList,
+    Statistics,
+    Nutrition,
+  ],
   templateUrl: './app.html',
 })
 export class App {

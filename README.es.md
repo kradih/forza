@@ -17,6 +17,10 @@ La PWA de Angular 22 y las aplicaciones para Linux, macOS, Android, iOS y iPadOS
 3. Pulsa una serie para corregirla o eliminarla. Toca la foto para ampliar la imagen y ver la descripción. Para cambiar el nombre del entrenamiento, toca el lápiz del título.
 4. Pulsa **Finalizar** y **Finalizar y guardar**. En **Historial** puedes abrir el detalle de cada sesión y repetir sus ejercicios sin duplicar las series. En **Récords**, toca una marca para ver la sesión original.
 
+En el móvil y en el Apple Watch, toca **+** para sumar 0,5 kg o una repetición. Mantén pulsado **+** para subir el valor cada vez más rápido, hasta 10 pasos por segundo. Suelta el botón para parar.
+
+En el móvil puedes consultar tus récords mientras entrenas, al revisar una sesión o al abrir la ficha del ejercicio. En este [ejemplo de press de banca](docs/exercise-records-es.png), la serie con más repeticiones fue de 15 con 12,5 kg por mancuerna y la de mayor peso fue de 8 con 20 kg. Si empatas en repeticiones, Forza muestra la serie de mayor peso. Si empatas en peso, muestra la de más repeticiones.
+
 En **Ejercicios → Core** encontrarás 14 ejercicios. Para las planchas, el barco y el hollow hold, introduce los **segundos** que mantuviste la postura. En la plancha lateral anota el tiempo por lado. Para los crunches, las elevaciones de piernas, los giros rusos, los escaladores y el bird dog, anota las repeticiones.
 
 Para medir una postura, pulsa el botón de reproducción del cronómetro. Puedes pausar, continuar o volver a cero con la flecha circular. Pulsa **Registrar serie** para guardar los segundos completos, incluso si el cronómetro sigue en marcha. También puedes escribir el tiempo a mano. El cronómetro está disponible en el reloj junto al botón de la serie.
@@ -42,7 +46,7 @@ Instala Forza en el iPhone y en el Apple Watch enlazado con watchOS 10 o posteri
 3. Pulsa **+ Serie 1** para registrarla. El reloj mantiene los valores para la siguiente serie. Toca el lápiz y elige una serie para corregirla. **Nuevo ejercicio** abre el catálogo y la lista de ejercicios de la sesión. Desliza hacia la izquierda para consultar **tiempo, pulsaciones, calorías activas y volumen**. Entre series también verás cuánto descanso queda. Una raya indica que falta una lectura.
 4. Vuelve a la primera pantalla y desplázate hasta **Finalizar**. Elige **Guardar** o **Descartar**. Puedes acabar también desde el iPhone. Si el reloj se hizo cargo de la sesión, él la guarda en Salud como [entrenamiento de fuerza tradicional](https://developer.apple.com/documentation/healthkit/hkworkoutactivitytype/traditionalstrengthtraining). En caso contrario, lo hace el iPhone con tu permiso.
 
-El reloj usa el descanso que elijas en **Ajustes** del iPhone a partir de la próxima serie. Si pulsas **+15 s** u **Omitir** en el iPhone, el reloj actualiza la cuenta atrás al recibir el cambio. Sin conexión, usa el último ajuste recibido o 90 segundos si aún no se ha sincronizado.
+Durante el descanso, pulsa **+15 s** u **Omitir** en el iPhone o en el reloj. En el reloj, los botones aparecen justo encima de las pulsaciones y las kcal. La cuenta atrás se sincroniza entre ambos dispositivos. El descanso de la próxima serie sigue siendo el que elegiste en **Ajustes** del iPhone. Sin conexión, el reloj usa el último ajuste recibido o 90 segundos si aún no se ha sincronizado.
 
 Si el reloj tarda en conectarse al empezar, Forza lo vuelve a intentar. Si no responde, abre Forza en el reloj y pulsa **Conectar Apple Watch** en la sesión abierta del iPhone. Si saliste de la sesión, pulsa **Continuar** para volver a ella. Conservas la hora de inicio y las series.
 
@@ -115,7 +119,7 @@ En el equipo de compilación puedes abrir directamente el ejecutable x86-64 desd
 ./dist/forza-linux
 ```
 
-Necesita GTK 3 y WebKitGTK 4.1. El paquete para Arch y Omarchy añade la entrada de menú y el icono. Para instalarlo en lugar de lanzar el ejecutable suelto, usa `sudo pacman -U ./dist/forza-bin-1.0.0-1-x86_64.pkg.tar.zst`. En distribuciones con otras versiones de las bibliotecas, recompila localmente.
+Necesita GTK 3 y WebKitGTK 4.1. El paquete para Arch y Omarchy añade la entrada de menú y el icono. Para instalarlo en lugar de lanzar el ejecutable suelto, usa `sudo pacman -U ./dist/forza-bin-1.1.0-1-x86_64.pkg.tar.zst`. En distribuciones con otras versiones de las bibliotecas, recompila localmente.
 
 Para compilar desde el código fuente utiliza Node.js 26, npm, Rust estable y las [dependencias de Tauri para Linux](https://v2.tauri.app/start/prerequisites/). En Arch, la creación del paquete también utiliza `makepkg`.
 

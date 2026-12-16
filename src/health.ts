@@ -23,7 +23,6 @@ export class Health {
   readonly available = !!host;
   readonly watchStatus = signal<WatchStatus>('unpaired');
   private refresh = Promise.resolve();
-  private lastRestUpdate = 0;
 
   constructor() {
     if (!host) return;
@@ -76,11 +75,7 @@ export class Health {
     if (!host) return;
     const kcal = session.end ? estimateEnergy(session, this.db.data().weights, session.end) : undefined;
     const last = start || restUntil !== undefined ? setsOf(session).at(-1) : undefined;
-    let rest;
-    if (last) {
-      this.lastRestUpdate = Math.max(last.at + 1, this.lastRestUpdate + 1, Date.now());
-      rest = { setID: last.id, until: restUntil ?? this.db.until(), updated: this.lastRestUpdate };
-    }
+    const rest = last && this.db.restForWatch(last, restUntil);
     host
       .submit({ json: JSON.stringify({ ...session, rest }), start, kcal })
       .catch(() => this.error.set(true));

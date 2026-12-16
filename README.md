@@ -29,6 +29,10 @@ Press **Super + Space** and search for **Forza**. The installer copies the execu
 3. Select **Log set**. Forza records the time and starts the rest timer. Tap a set to edit or delete it. Forza fills in your previous values for the next set.
 4. Choose **Finish** to rate your effort from 1 to 10 and write a note. Both are optional. Press **Finish and save**. Open a workout in **History** to edit your feedback or repeat its exercises.
 
+On your phone or Apple Watch, tap **+** to add 0.5 kg or one rep. Hold **+** to increase the value faster, up to 10 steps per second. Release to stop.
+
+On your phone, check your records while training, reviewing a workout or viewing an exercise. In this [bench press example](docs/exercise-records-en.png), your most reps were 15 with 12.5 kg per dumbbell, and your heaviest set was 20 kg for 8 reps. For ties, Forza picks the set with the higher value on the other measure.
+
 Open **Exercises → Core** for 14 exercises. For planks, boat pose and the hollow body hold, enter the **seconds** you held the position. Log the side plank in seconds per side. Enter reps for crunches, leg raises, Russian twists, mountain climbers and bird dogs.
 
 To time a hold, press play on the stopwatch. Pause and resume as needed or tap the circular arrow to reset. **Log set** saves whole seconds even if the stopwatch is running. You can still enter the time manually. The watch also has stopwatch controls next to the set button.
@@ -54,7 +58,7 @@ Install Forza on your iPhone and paired Apple Watch running watchOS 10 or later.
 3. Tap **+ Set 1** to log the set. Tap the pencil to correct a previous set or **New exercise** to switch exercises.
 4. Swipe left to see elapsed time, heart rate, active calories, volume and the remaining rest time between sets. Return to the first page, scroll to **Finish** and save or discard.
 
-Choose a rest duration in **Settings** on the iPhone. Changes apply to the next set. Tap **+15 s** or **Skip** on the iPhone to adjust a running countdown on both devices. Offline, the watch uses the last setting it received or 90 seconds before the first sync.
+During a rest, tap **+15 s** or **Skip** on either device. On the watch, the buttons appear above heart rate and active calories. The countdown syncs between devices. The next set still uses the duration you chose in **Settings** on the iPhone. Offline, the watch uses the last setting it received or 90 seconds before the first sync.
 
 If the watch takes a moment to connect, Forza retries automatically. If it still doesn’t respond, open Forza on your watch and tap **Connect Apple Watch** in your active iPhone workout. Tap **Resume** on the home screen to get back to it. Your start time and sets stay intact.
 

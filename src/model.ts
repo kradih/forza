@@ -256,6 +256,8 @@ export interface Records {
   max?: Mark;
   volume?: Mark;
   bestByWeight: Map<number, Mark>;
+  mostReps: Series;
+  heaviest: Series;
   last: Series;
 }
 export type Medal = 'weight' | 'oneRepMax' | 'repetitions' | 'duration' | 'volume';
@@ -269,7 +271,15 @@ export function compute(sessions: Session[]) {
     .sort((a, b) => byTime(a.set, b.set));
   for (const { session, set } of timeline) {
     const { at, kg, exercise, reps, id } = set;
-    const r: Records = records.get(exercise) ?? { bestByWeight: new Map(), last: set };
+    const r: Records = records.get(exercise) ?? {
+      bestByWeight: new Map(),
+      mostReps: set,
+      heaviest: set,
+      last: set,
+    };
+    // Keep each record paired with the other value from the same set.
+    if (reps > r.mostReps.reps || (reps === r.mostReps.reps && kg > r.mostReps.kg)) r.mostReps = set;
+    if (kg > r.heaviest.kg || (kg === r.heaviest.kg && reps > r.heaviest.reps)) r.heaviest = set;
     const pr: Medal[] = [];
     function beat(name: Medal, value: number, prev?: Mark) {
       if (value <= (prev?.value ?? 0)) return prev;

@@ -44,16 +44,40 @@ struct WatchTests {
         precondition(skipped.merging(extended).remainingRest(at: first.at + 6100) == 0)
         precondition(extended.merging(skipped).rest?.until == 0)
 
+        // The watch can edit the same countdown without editing the set or workout.
+        var watch = extended
+        let tap = first.at + 8000
+        precondition(watch.adjustRest(.extend, for: first.id, at: tap))
+        precondition(watch.adjustRest(.extend, for: first.id, at: tap))
+        precondition(watch.rest?.updated == tap + 1 && watch.rest?.until == deadline + 45_000)
+        precondition(watch.sets == extended.sets && watch.updated == extended.updated)
+        let packet = WorkoutPacket(workout: watch, report: WorkoutReport(state: .watch))
+        phone.receive(packet)
+        precondition(phone.inbox[watch.id]?.workout.rest == watch.rest)
+        var simultaneous = watch
+        precondition(simultaneous.adjustRest(.extend, for: first.id, at: tap + 2))
+        precondition(watch.adjustRest(.skip, for: first.id, at: tap + 2))
+        precondition(simultaneous.merging(watch).rest == watch.merging(simultaneous).rest)
+        precondition(simultaneous.merging(watch).rest?.until == 0)
+        precondition(!watch.adjustRest(.extend, for: first.id, at: tap + 3))
+        phone.receive(WorkoutPacket(workout: watch, report: packet.report))
+        phone.receive(packet)
+        precondition(phone.current?.rest?.until == 0 && phone.inbox[watch.id]?.workout.rest?.until == 0)
+        precondition(!workout.adjustRest(.extend, for: first.id, at: deadline))
+
         workout.log("press", kg: 10, reps: 8, restSeconds: 0)
+        precondition(!workout.adjustRest(.extend, for: workout.logged.last!.id))
         precondition(workout.merging(extended).remainingRest(at: workout.logged.last!.at) == 0)
         workout.log("press", kg: 10, reps: 8)
         let last = workout.logged.last!
+        precondition(!workout.adjustRest(.skip, for: first.id))
         precondition(skipped.merging(workout).remainingRest(at: last.at) == 90)
         var removed = workout
         removed.sets[2].deleted = true
         removed.rest = nil
         precondition(workout.merging(removed).rest == nil)
         workout.finish(discard: false)
+        precondition(!workout.adjustRest(.extend, for: last.id))
         precondition(workout.merging(extended).remainingRest(at: last.at) == 0)
     }
 
